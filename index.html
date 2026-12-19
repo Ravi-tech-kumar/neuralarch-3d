@@ -1,0 +1,1742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralArch 3D — Published by Himanshu Rajak · Contributor &amp; Creator</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js & OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F8FAFC;
+      color: #0F172A;
+    }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+
+    /* Scientific-editorial frosted panels */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.09), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Subtle scrollbars */
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.16); border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.3); }
+
+    /* Fullscreen WebGL canvas */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: radial-gradient(circle at 50% 42%, #FFFFFF 0%, #F8FAFC 64%, #EEF2F6 100%);
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      cursor: grab;
+    }
+    #canvas-container canvas:active { cursor: grabbing; }
+
+    /* Range scrubber */
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 9999px;
+      background: #E2E8F0;
+      outline: none;
+    }
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #2563EB;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+    }
+
+    /* Collapsible sidebar */
+    #left-sidebar {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #left-sidebar.collapsed {
+      transform: translateX(-110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Collapsible right inspector */
+    #right-inspector {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    }
+    #right-inspector.collapsed {
+      transform: translateX(110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Hover tooltip */
+    #hover-tooltip {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      max-width: 310px;
+      transform: translate(-50%, -112%);
+      transition: opacity 0.08s ease;
+    }
+
+    /* Active model item */
+    .model-item-active {
+      background: #EFF6FF !important;
+      border-color: #93C5FD !important;
+      color: #1D4ED8 !important;
+    }
+
+    @media (max-width: 1024px) {
+      #right-inspector {
+        width: calc(100vw - 24px) !important;
+        max-height: 36vh;
+        top: auto !important;
+        bottom: 98px !important;
+        right: 12px !important;
+      }
+      #left-sidebar {
+        width: 270px !important;
+        bottom: 98px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Rich Mouse Hover Tooltip (Before -> Here -> Next) -->
+  <div id="hover-tooltip" class="hidden glass-panel rounded-xl p-2.5 text-[11px] text-slate-900 border border-slate-200/90">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <span id="tt-name" class="font-bold text-slate-900 truncate"></span>
+      <span id="tt-idx" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0"></span>
+    </div>
+    <div id="tt-shape" class="font-mono-code text-[10.5px] font-semibold text-blue-600 mb-1.5"></div>
+    <div class="space-y-1 text-[10.5px] leading-snug text-slate-600 border-t border-slate-100 pt-1.5">
+      <div><span class="font-bold text-slate-700">From:</span> <span id="tt-prev"></span></div>
+      <div><span class="font-bold text-blue-700">Here:</span> <span id="tt-curr"></span></div>
+      <div><span class="font-bold text-emerald-700">Next:</span> <span id="tt-next"></span></div>
+    </div>
+  </div>
+
+  <!-- TOP HEADER BAR -->
+  <header class="fixed top-3 left-3 right-3 z-30 glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5">
+      <button id="toggle-sidebar-btn" title="Toggle Timeline Library" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 border border-slate-200/80 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+        </svg>
+      </button>
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm font-extrabold tracking-tight text-slate-900">NeuralArch 3D</h1>
+          <p class="text-[10px] font-semibold text-blue-700 hidden sm:block">Published by Himanshu Rajak · Contributor &amp; Creator</p>
+        </div>
+      </div>
+      <!-- Rendered layer count badge -->
+      <span id="layer-count-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[10.5px] font-mono-code font-semibold text-blue-700">
+        0 Individual Layers Rendered
+      </span>
+    </div>
+
+    <!-- Search & Era Filter -->
+    <div class="flex items-center gap-2 flex-1 max-w-lg min-w-[190px]">
+      <div class="relative flex-1">
+        <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
+        </svg>
+        <input id="search-input" type="text" placeholder="Search 100+ models (e.g. ResNet-152, ViT-Huge, U-Net, SAM 3)..."
+               class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition placeholder:text-slate-400" />
+      </div>
+      <select id="era-filter" class="hidden xl:block text-xs font-medium bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/25 text-slate-700">
+        <option value="ALL">All Eras (1943–2026)</option>
+      </select>
+    </div>
+
+    <!-- Toggles & Camera Actions -->
+    <div class="flex items-center gap-1.5">
+      <button id="toggle-sprites-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition">Labels</button>
+      <button id="toggle-skips-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition">Skips</button>
+      <button id="toggle-autorotate-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Auto-Rotate</button>
+      <button id="zoom-fit-btn" title="Zoom to Fit Entire Unrolled Network" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Fit View</button>
+      <button id="reset-cam-btn" title="Reset Camera & Selection" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">Reset</button>
+    </div>
+  </header>
+
+  <!-- LEFT SIDEBAR: CHRONOLOGICAL TIMELINE -->
+  <aside id="left-sidebar" class="fixed top-[68px] left-3 bottom-[92px] w-[285px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="px-3.5 py-2.5 border-b border-slate-200/80 flex items-center justify-between bg-white/60">
+      <div>
+        <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800">Timeline Library</h2>
+        <p id="model-count-label" class="text-[10.5px] text-slate-500 font-medium">Loading models...</p>
+      </div>
+    </div>
+    <div id="model-list-container" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-3"></div>
+  </aside>
+
+  <!-- RIGHT INSPECTOR PANEL -->
+  <aside id="right-inspector" class="fixed top-[68px] right-3 w-[335px] max-h-[calc(100vh-172px)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <div class="px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between bg-white/60">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="inspector-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-blue-100 text-blue-700 truncate">Overview</span>
+        <span id="inspector-step-tag" class="text-[10.5px] font-mono-code text-slate-400 shrink-0"></span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="inspector-back-btn" title="Back to Overview" class="hidden p-1.5 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+          </svg>
+        </button>
+        <button id="inspector-close-btn" title="Close Panel (Esc)" class="w-7 h-7 rounded-full flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-900 border border-slate-200/80 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div id="inspector-body" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3"></div>
+  </aside>
+
+  <!-- Floating Reopen Pill (shown when right inspector is closed) -->
+  <button id="reopen-inspector-btn" title="Show Details" class="hidden fixed top-[68px] right-3 z-20 glass-panel rounded-full px-3.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-slate-800 hover:text-blue-700 hover:bg-white border border-slate-200/90 transition">
+    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/>
+    </svg>
+    <span>Show Details</span>
+  </button>
+
+  <!-- BOTTOM WALKTHROUGH & LEGEND BAR -->
+  <footer class="fixed bottom-3 left-3 right-3 z-30 glass-panel rounded-2xl px-3.5 py-2 flex flex-col lg:flex-row items-center justify-between gap-2">
+    <!-- Controls -->
+    <div class="flex items-center gap-2 w-full lg:w-auto justify-between lg:justify-start">
+      <div class="flex items-center gap-1">
+        <button id="prev-btn" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 transition" title="Previous Layer">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+        </button>
+        <button id="play-btn" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition flex items-center gap-1.5 shadow-sm">
+          <svg id="play-icon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg id="pause-icon" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          <span id="play-text">Walkthrough</span>
+        </button>
+        <button id="next-btn" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 transition" title="Next Layer">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2 flex-1 lg:w-48">
+        <span id="step-counter" class="text-[11px] font-mono-code font-semibold text-slate-600 w-14 text-right">0/0</span>
+        <input id="step-scrubber" type="range" min="0" max="1" value="0" class="scrubber flex-1" />
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <span class="text-[10px] font-semibold text-slate-400 hidden sm:inline">Speed</span>
+        <input id="speed-slider" type="range" min="150" max="2200" step="50" value="950" class="scrubber w-16" title="Walkthrough Speed (ms)" />
+      </div>
+    </div>
+
+    <!-- Color Legend -->
+    <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] font-semibold text-slate-600">
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-slate-700 inline-block"></i>Input</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></i>Conv</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500 inline-block"></i>Pool</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-indigo-500 inline-block"></i>Residual</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-teal-500 inline-block"></i>Dense</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-cyan-500 inline-block"></i>MBConv</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-violet-500 inline-block"></i>Attention</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-fuchsia-500 inline-block"></i>SSM/Mamba</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-sky-500 inline-block"></i>Decoder</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></i>FC/Linear</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></i>Output</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-orange-500 inline-block"></i>Recurrent</span>
+      <span class="text-[10px] font-bold text-slate-500 pl-2 border-l border-slate-200 hidden xl:inline">Published by Himanshu Rajak · Contributor &amp; Creator</span>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. LAYER TYPE COLORS & SHARED METADATA
+    // =========================================================================
+    const TYPE_META = {
+      input:       { hex: 0x334155, css: '#334155', bg: '#F1F5F9', text: '#1E293B', label: 'Input' },
+      conv:        { hex: 0x3B82F6, css: '#3B82F6', bg: '#EFF6FF', text: '#1D4ED8', label: 'Conv' },
+      pool:        { hex: 0xF43F5E, css: '#F43F5E', bg: '#FFF1F2', text: '#BE123C', label: 'Pool' },
+      residual:    { hex: 0x6366F1, css: '#6366F1', bg: '#EEF2FF', text: '#4338CA', label: 'Residual' },
+      dense:       { hex: 0x14B8A6, css: '#14B8A6', bg: '#F0FDFA', text: '#0F766E', label: 'Dense' },
+      inception:   { hex: 0x4F46E5, css: '#4F46E5', bg: '#EEF2FF', text: '#3730A3', label: 'Inception' },
+      mbconv:      { hex: 0x06B6D4, css: '#06B6D4', bg: '#ECFEFF', text: '#0E7490', label: 'MBConv' },
+      transformer: { hex: 0x8B5CF6, css: '#8B5CF6', bg: '#F5F3FF', text: '#6D28D9', label: 'Attention' },
+      ssm:         { hex: 0xD946EF, css: '#D946EF', bg: '#FDF4FF', text: '#A21CAF', label: 'SSM/Mamba' },
+      upsample:    { hex: 0x0EA5E9, css: '#0EA5E9', bg: '#F0F9FF', text: '#0369A1', label: 'Upsample/Decoder' },
+      fc:          { hex: 0x10B981, css: '#10B981', bg: '#ECFDF5', text: '#047857', label: 'FC/Linear' },
+      output:      { hex: 0xF59E0B, css: '#F59E0B', bg: '#FFFBEB', text: '#B45309', label: 'Output/Softmax' },
+      recurrent:   { hex: 0xF97316, css: '#F97316', bg: '#FFF7ED', text: '#C2410C', label: 'Recurrent/LSTM' },
+      autoencoder: { hex: 0x64748B, css: '#64748B', bg: '#F8FAFC', text: '#334155', label: 'Autoencoder' }
+    };
+
+    const ERAS = [
+      'Era 1: Foundational ANNs & MLPs (1943–2009)',
+      'Era 2: Early CNNs (1980–2013)',
+      'Era 3: Major CNN Families (2014–2016)',
+      'Era 4: Advanced CNNs & EfficientNet (2017–2019)',
+      'Era 5: Modern CNNs, ViTs, Foundation & State-Space (2020–2026)'
+    ];
+
+    // Helper: create a single unrolled layer record
+    function mkLayer(id, name, type, inArr, outArr, params, currDesc, opts = {}) {
+      return {
+        id, name, type,
+        inArr: inArr || [1, 1, 1],
+        outArr: outArr || [1, 1, 1],
+        inShape: inArr ? `${inArr[0]}×${inArr[1]}×${inArr[2]}` : 'Raw Input',
+        outShape: `${outArr[0]}×${outArr[1]}×${outArr[2]}`,
+        params: params || '—',
+        currentTransformation: currDesc,
+        prevTransformation: '',
+        nextTransformation: '',
+        ...opts
+      };
+    }
+
+    // Automatically chain rich prev/next transformation narratives across every unrolled layer
+    function enrichLayerPipeline(layers) {
+      const total = layers.length;
+      for (let i = 0; i < total; i++) {
+        const l = layers[i];
+        l.index = i + 1;
+        l.total = total;
+        const prev = i > 0 ? layers[i - 1] : null;
+        const next = i < total - 1 ? layers[i + 1] : null;
+        l.prevTransformation = prev
+          ? `Receives tensor ${prev.outShape} from ${prev.name} (${TYPE_META[prev.type]?.label || prev.type}).`
+          : `Entry point of the network—ingests raw input data (${l.outShape}).`;
+        l.nextTransformation = next
+          ? `Passes ${l.outShape} forward into ${next.name} (${next.params}).`
+          : `Terminal output stage—delivers final predictions or reconstructed tensor.`;
+      }
+      return layers;
+    }
+
+    // =========================================================================
+    // 2. PROGRAMMATIC UNROLLED ARCHITECTURE BUILDERS (ZERO COLLAPSED LAYERS)
+    // =========================================================================
+    function buildVGG(id, name, blocks, paramsLabel) {
+      const layers = [
+        mkLayer('in', 'Input Image', 'input', null, [224, 224, 3], 'RGB 224×224×3', 'Raw 3-channel RGB image normalized before convolutional feature extraction.')
+      ];
+      let res = 224, prevC = 3;
+      const chans = [64, 128, 256, 512, 512];
+      blocks.forEach((count, bIdx) => {
+        const c = chans[bIdx];
+        for (let k = 1; k <= count; k++) {
+          layers.push(mkLayer(
+            `c${bIdx+1}_${k}`, `Conv ${bIdx+1}-${k}`, 'conv',
+            [res, res, prevC], [res, res, c],
+            `Conv2d(3×3, s=1, p=1) + ReLU · ${c} filters`,
+            `Applies ${c} learnable 3×3 filters across the full ${res}×${res} spatial map to extract increasingly abstract features.`
+          ));
+          prevC = c;
+        }
+        const nextRes = Math.floor(res / 2);
+        layers.push(mkLayer(
+          `p${bIdx+1}`, `MaxPool ${bIdx+1}`, 'pool',
+          [res, res, c], [nextRes, nextRes, c],
+          'MaxPool2d(2×2, s=2)',
+          `Downsamples spatial height and width from ${res}×${res} to ${nextRes}×${nextRes} while keeping all ${c} channels.`
+        ));
+        res = nextRes;
+      });
+      layers.push(
+        mkLayer('fc6', 'FC 6', 'fc', [7, 7, 512], [1, 1, 4096], 'Flatten(25,088) → Dense(4096) + ReLU', 'Flattens spatial maps into a 25,088-D vector and projects to 4,096 neurons.'),
+        mkLayer('fc7', 'FC 7', 'fc', [1, 1, 4096], [1, 1, 4096], 'Dense(4096) + ReLU + Dropout', 'Refines the 4,096-D semantic embedding space for classification.'),
+        mkLayer('fc8', 'FC 8 (Softmax)', 'output', [1, 1, 4096], [1, 1, 1000], 'Dense(4096 → 1000) + Softmax', 'Outputs probability distribution across 1,000 ImageNet classes.')
+      );
+      return {
+        id, name, year: 2014, era: ERAS[2], params: paramsLabel, input: '224×224×3', layout: 'linear',
+        summary: `Uniform stack of 3×3 convolutions arranged in ${blocks.join('-')} blocks.`,
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildResNet(id, name, stages, bottleneck, paramsLabel, widthMul = 1, isSE = false, isResNeXt = false) {
+      const layers = [
+        mkLayer('in', 'Input', 'input', null, [224, 224, 3], 'RGB 224×224×3', 'Raw input image fed into the residual network.'),
+        mkLayer('stem', 'Conv1 (7×7)', 'conv', [224, 224, 3], [112, 112, 64], '7×7, s=2, p=3 + BN + ReLU', 'Initial wide-kernel stem halves spatial resolution to 112×112.'),
+        mkLayer('pool1', 'MaxPool', 'pool', [112, 112, 64], [56, 56, 64], '3×3, s=2, p=1', 'Reduces feature map size to 56×56×64 before residual stages.')
+      ];
+      let prevId = 'pool1', prevC = 64, res = 56;
+      const baseC = [64, 128, 256, 512];
+      stages.forEach((cnt, sIdx) => {
+        const outC = baseC[sIdx] * (bottleneck ? 4 : 1) * widthMul;
+        for (let b = 1; b <= cnt; b++) {
+          const stride = (b === 1 && sIdx > 0) ? 2 : 1;
+          const nextRes = Math.floor(res / stride);
+          const bId = `s${sIdx+2}_b${b}`;
+          const op = bottleneck
+            ? (isResNeXt ? `Grouped(32) 1×1→3×3→1×1, s=${stride}` : `Bottleneck 1×1→3×3→1×1, s=${stride}${isSE ? ' + SE' : ''}`)
+            : `BasicBlock 3×3→3×3, s=${stride}`;
+          const tag = isSE ? 'SE-ResBlock' : (isResNeXt ? 'ResNeXtBlk' : 'ResBlock');
+          layers.push(mkLayer(
+            bId, `${tag} ${sIdx+2}-${b}`, 'residual',
+            [res, res, prevC], [nextRes, nextRes, outC],
+            `${op} + Skip Add`,
+            `Computes residual mapping y = F(x) + x inside Stage ${sIdx+2}, Block ${b} of ${cnt}. Every individual block is rendered explicitly.`,
+            { skipFrom: prevId, skipEvery: 1 }
+          ));
+          prevId = bId;
+          prevC = outC;
+          res = nextRes;
+        }
+      });
+      layers.push(
+        mkLayer('gap', 'Global AvgPool', 'pool', [res, res, prevC], [1, 1, prevC], `AvgPool(${res}×${res})`, `Collapses each ${res}×${res} feature map into a single mean value.`),
+        mkLayer('out', 'FC + Softmax', 'output', [1, 1, prevC], [1, 1, 1000], `Dense(${prevC} → 1000) + Softmax`, 'Outputs final 1,000-class ImageNet probabilities.')
+      );
+      return {
+        id, name, year: isSE ? 2017 : (isResNeXt || widthMul > 1 ? 2016 : 2015),
+        era: isSE ? ERAS[3] : ERAS[2], params: paramsLabel, input: '224×224×3', layout: 'resnet',
+        summary: `Fully unrolled residual architecture (${stages.reduce((a,b)=>a+b,0)} individual residual blocks with live skip arcs).`,
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildDenseNet(id, name, blocks, paramsLabel, growth = 32) {
+      const layers = [
+        mkLayer('in', 'Input', 'input', null, [224, 224, 3], 'RGB 224×224×3', 'Input RGB image.'),
+        mkLayer('stem', 'Conv1 + Pool', 'conv', [224, 224, 3], [56, 56, 64], '7×7/s2 + 3×3 MaxPool', 'Initial stem reduces input to 56×56×64.')
+      ];
+      let res = 56, c = 64;
+      blocks.forEach((cnt, bIdx) => {
+        const blockIds = [];
+        for (let l = 1; l <= cnt; l++) {
+          const idL = `db${bIdx+1}_l${l}`;
+          const nextC = c + growth;
+          layers.push(mkLayer(
+            idL, `D${bIdx+1}-L${l}`, 'dense',
+            [res, res, c], [res, res, nextC],
+            `BN-ReLU-1×1-3×3 (k=+${growth})`,
+            `Concatenates ${growth} new feature maps onto all prior maps in Dense Block ${bIdx+1} (${l}/${cnt}).`,
+            { denseFrom: blockIds.length >= 2 ? [blockIds[blockIds.length - 2]] : (blockIds.length === 1 ? [blockIds[0]] : []) }
+          ));
+          blockIds.push(idL);
+          c = nextC;
+        }
+        if (bIdx < blocks.length - 1) {
+          const compC = Math.floor(c / 2);
+          const nextRes = Math.floor(res / 2);
+          layers.push(mkLayer(
+            `tr${bIdx+1}`, `Transition ${bIdx+1}`, 'pool',
+            [res, res, c], [nextRes, nextRes, compC],
+            '1×1 Conv (0.5×) + 2×2 AvgPool',
+            `Compresses channels from ${c} to ${compC} and halves resolution to ${nextRes}×${nextRes}.`
+          ));
+          c = compC;
+          res = nextRes;
+        }
+      });
+      layers.push(
+        mkLayer('gap', 'Global AvgPool', 'pool', [res, res, c], [1, 1, c], `AvgPool(${res}×${res})`, 'Pools final dense feature maps globally.'),
+        mkLayer('out', 'Softmax', 'output', [1, 1, c], [1, 1, 1000], `Dense(${c} → 1000) + Softmax`, 'Outputs 1,000-class probabilities.')
+      );
+      return {
+        id, name, year: 2016, era: ERAS[2], params: paramsLabel, input: '224×224×3', layout: 'densenet',
+        summary: `Every single dense layer (${blocks.join('-')}) rendered individually with channel concatenation growth k=${growth}.`,
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildEfficientNet(id, name, res, blocks, widthMul, paramsLabel, isV2 = false) {
+      const layers = [
+        mkLayer('in', 'Input', 'input', null, [res, res, 3], `RGB ${res}×${res}×3`, `Compound-scaled input image resolution (${res}×${res}).`),
+        mkLayer('stem', 'Stem Conv', 'conv', [res, res, 3], [Math.ceil(res/2), Math.ceil(res/2), Math.round(32*widthMul)], '3×3, s=2 + BN + SiLU', 'Stem convolution extracts initial edge patterns.')
+      ];
+      let curRes = Math.ceil(res / 2);
+      let prevC = Math.round(32 * widthMul);
+      let prevId = 'stem';
+      const baseSpecs = [
+        { k: '3×3', c: 16, s: 1, exp: 1 },
+        { k: '3×3', c: 24, s: 2, exp: 6 },
+        { k: '5×5', c: 40, s: 2, exp: 6 },
+        { k: '3×3', c: 80, s: 2, exp: 6 },
+        { k: '5×5', c: 112, s: 1, exp: 6 },
+        { k: '5×5', c: 192, s: 2, exp: 6 },
+        { k: '3×3', c: 320, s: 1, exp: 6 }
+      ];
+      blocks.forEach((cnt, sIdx) => {
+        const spec = baseSpecs[sIdx];
+        const outC = Math.max(8, Math.round(spec.c * widthMul / 8) * 8);
+        for (let b = 1; b <= cnt; b++) {
+          const stride = (b === 1) ? spec.s : 1;
+          const nextRes = Math.max(7, Math.ceil(curRes / stride));
+          const bId = `mb${sIdx+1}_${b}`;
+          const opName = isV2 && sIdx < 3 ? `Fused-MBConv${spec.exp}` : `MBConv${spec.exp}`;
+          layers.push(mkLayer(
+            bId, `${opName} S${sIdx+1}-${b}`, 'mbconv',
+            [curRes, curRes, prevC], [nextRes, nextRes, outC],
+            `${spec.k} DWConv + SE Attention, s=${stride}`,
+            `Unrolled ${opName} block (${b}/${cnt}) with Squeeze-and-Excitation channel reweighting.`,
+            { skipFrom: stride === 1 ? prevId : null }
+          ));
+          prevId = bId;
+          prevC = outC;
+          curRes = nextRes;
+        }
+      });
+      const headC = Math.round(1280 * widthMul);
+      layers.push(
+        mkLayer('head', 'Head Conv 1×1', 'conv', [curRes, curRes, prevC], [curRes, curRes, headC], '1×1 Conv + BN + SiLU', `Expands channels to ${headC} before pooling.`),
+        mkLayer('gap', 'Global AvgPool', 'pool', [curRes, curRes, headC], [1, 1, headC], `AvgPool(${curRes}×${curRes})`, 'Pools spatial dimensions to a single vector.'),
+        mkLayer('out', 'Softmax', 'output', [1, 1, headC], [1, 1, 1000], `Dense(${headC} → 1000)`, 'Final classification head.')
+      );
+      return {
+        id, name, year: isV2 ? 2021 : 2019, era: isV2 ? ERAS[4] : ERAS[3], params: paramsLabel, input: `${res}×${res}×3`, layout: 'resnet',
+        summary: `Fully unrolled (${blocks.reduce((a,b)=>a+b,0)} individual ${isV2?'Fused/MBConv':'MBConv'} blocks) at ${res}×${res} resolution.`,
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildViT(id, name, numBlocks, dim, heads, paramsLabel, year = 2020, era = ERAS[4], extra = '') {
+      const layers = [
+        mkLayer('in', 'Input Image', 'input', null, [224, 224, 3], 'RGB 224×224×3', 'Image divided into 14×14 grid of 196 non-overlapping 16×16 patches.'),
+        mkLayer('patch', 'Patch Embed', 'transformer', [224, 224, 3], [14, 14, dim], `16×16 proj → ${dim}-D`, 'Linearly projects each 16×16×3 patch into a token embedding.'),
+        mkLayer('pos', '+ Pos & [CLS]', 'transformer', [14, 14, dim], [14, 14, dim], `197 tokens × ${dim}-D`, 'Prepends learnable [CLS] token and adds positional embeddings.')
+      ];
+      let prevId = 'pos';
+      for (let i = 1; i <= numBlocks; i++) {
+        const bId = `enc_${i}`;
+        layers.push(mkLayer(
+          bId, `ViT Block ${i}`, 'transformer',
+          [14, 14, dim], [14, 14, dim],
+          `MHSA (${heads} heads) + MLP + LN`,
+          `Individual Transformer Encoder block ${i} of ${numBlocks}: global self-attention lets every image patch attend to every other patch.`,
+          { skipFrom: prevId }
+        ));
+        prevId = bId;
+      }
+      layers.push(
+        mkLayer('cls', '[CLS] Norm', 'fc', [14, 14, dim], [1, 1, dim], `LayerNorm(${dim})`, 'Extracts the global [CLS] summary token for downstream tasks.'),
+        mkLayer('out', 'MLP Head', 'output', [1, 1, dim], [1, 1, 1000], `Dense(${dim} → 1000)`, 'Outputs final classification logits.')
+      );
+      return {
+        id, name, year, era, params: paramsLabel, input: '224×224×3', layout: 'resnet',
+        summary: `All ${numBlocks} individual Transformer Encoder blocks unrolled in 3D (${heads} attention heads, D=${dim}). ${extra}`,
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildUNetFamily(id, name, year, era, paramsLabel, encoderType = 'Conv') {
+      const layers = [
+        mkLayer('e1', `${encoderType} Enc 1`, 'conv', [512,512,1], [512,512,64], '2× 3×3 + ReLU', 'High-resolution contracting stage captures crisp edges.', { uPos: [-7.5, 4.0] }),
+        mkLayer('e2', `${encoderType} Enc 2`, 'conv', [256,256,64], [256,256,128], 'Pool + 2× 3×3', 'Level 2 downsampling doubles channels to 128.', { uPos: [-5.2, 2.0] }),
+        mkLayer('e3', `${encoderType} Enc 3`, 'conv', [128,128,128], [128,128,256], 'Pool + 2× 3×3', 'Level 3 extracts organ/object shapes.', { uPos: [-3.0, 0.0] }),
+        mkLayer('e4', `${encoderType} Enc 4`, 'conv', [64,64,256], [64,64,512], 'Pool + 2× 3×3', 'Level 4 captures deep semantic context.', { uPos: [-1.0, -2.0] }),
+        mkLayer('bot', encoderType === 'Swin' ? 'Swin Bottleneck' : (encoderType === 'Trans' ? 'ViT Bottleneck' : 'Bottleneck'), encoderType === 'Conv' ? 'residual' : 'transformer', [32,32,512], [32,32,1024], encoderType === 'Conv' ? '3×3×2' : 'MHSA + FFN', 'Deepest representation answering "what" is in the scan.', { uPos: [1.2, -3.6] }),
+        mkLayer('d4', 'Decoder 4', 'upsample', [32,32,1024], [64,64,512], 'Up 2×2 + Skip Concat', 'Upsamples and merges fine spatial details from Encoder 4.', { uPos: [3.4, -2.0], bridgeFrom: 'e4' }),
+        mkLayer('d3', 'Decoder 3', 'upsample', [64,64,512], [128,128,256], 'Up 2×2 + Skip Concat', 'Upsamples and concatenates Encoder 3 features.', { uPos: [5.4, 0.0], bridgeFrom: 'e3' }),
+        mkLayer('d2', 'Decoder 2', 'upsample', [128,128,256], [256,256,128], 'Up 2×2 + Skip Concat', 'Upsamples and merges Encoder 2 features.', { uPos: [7.6, 2.0], bridgeFrom: 'e2' }),
+        mkLayer('d1', 'Decoder 1', 'upsample', [256,256,128], [512,512,64], 'Up 2×2 + Skip Concat', 'Restores full 512×512 spatial resolution.', { uPos: [9.8, 4.0], bridgeFrom: 'e1' }),
+        mkLayer('out', 'Mask 1×1', 'output', [512,512,64], [512,512,2], '1×1 Conv + Sigmoid', 'Outputs per-pixel segmentation mask.', { uPos: [12.0, 4.0] })
+      ];
+      return {
+        id, name, year, era, params: paramsLabel, input: '512×512×1', layout: 'unet',
+        summary: '3D U-shaped Encoder–Decoder with live horizontal skip-connection bridges.',
+        layers: enrichLayerPipeline(layers)
+      };
+    }
+
+    function buildSimpleModel(id, name, year, era, paramsLabel, inputStr, summary, specs, layout = 'linear') {
+      const layers = specs.map((s, idx) => mkLayer(`l_${idx}`, s[0], s[1], s[2], s[3], s[4], s[5], s[6] || {}));
+      return { id, name, year, era, params: paramsLabel, input: inputStr, layout, summary, layers: enrichLayerPipeline(layers) };
+    }
+
+    // =========================================================================
+    // 3. COMPLETE CHRONOLOGICAL MODEL REGISTRY (1943–2026)
+    // =========================================================================
+    const MODEL_LIBRARY = [
+      // --- ERA 1: FOUNDATIONAL ANNs & MLPs (1943–2009) ---
+      buildSimpleModel('mcculloch-pitts', 'McCulloch–Pitts Neuron', 1943, ERAS[0], 'Binary', 'x₁..xₙ', 'First mathematical threshold logic model of a biological neuron.', [
+        ['Inputs', 'input', null, [1,1,4], 'Binary {0,1}', 'Receives binary excitatory/inhibitory signals.'],
+        ['Weighted Sum', 'fc', [1,1,4], [1,1,1], 'Σ xᵢ', 'Sums all incoming signals.'],
+        ['Step Output', 'output', [1,1,1], [1,1,1], 'Step(θ)', 'Fires 1 if sum ≥ threshold θ, else 0.']
+      ]),
+      buildSimpleModel('hebbian', 'Hebbian Learning', 1949, ERAS[0], 'Rule', 'Pre/Post', 'Cells that fire together wire together (Δw = η·x·y).', [
+        ['Pre-Synaptic', 'input', null, [1,1,4], 'x', 'Input neuron activations.'],
+        ['Synapse Update', 'fc', [1,1,4], [1,1,4], 'Δw = η·x·y', 'Strengthens connections with correlated firing.'],
+        ['Post-Synaptic', 'output', [1,1,4], [1,1,2], 'y = Wx', 'Output activations.']
+      ]),
+      buildSimpleModel('perceptron', 'Perceptron', 1957, ERAS[0], 'n+1', 'x ∈ ℝⁿ', 'Single-layer linear binary classifier invented by Frank Rosenblatt.', [
+        ['Input Layer', 'input', null, [1,1,8], 'x₁..x₈', 'No hidden layer—inputs connect directly to output.'],
+        ['Linear Sum', 'fc', [1,1,8], [1,1,1], 'w·x + b', 'Computes weighted linear hyperplane.'],
+        ['Binary Out', 'output', [1,1,1], [1,1,1], 'Sign', 'Outputs +1 or -1 class label.']
+      ]),
+      buildSimpleModel('adaline', 'ADALINE', 1960, ERAS[0], 'n+1', 'x ∈ ℝⁿ', 'Adaptive Linear Neuron trained with LMS / Delta rule.', [
+        ['Inputs', 'input', null, [1,1,8], 'x', 'Continuous real-valued inputs.'],
+        ['Linear Unit', 'fc', [1,1,8], [1,1,1], 'w·x + b', 'LMS error computed before quantizer.'],
+        ['Quantizer', 'output', [1,1,1], [1,1,1], 'Threshold', 'Final binary decision.']
+      ]),
+      buildSimpleModel('madaline', 'MADALINE', 1962, ERAS[0], 'Multi-Unit', 'x ∈ ℝⁿ', 'Multiple ADALINE units combined in parallel.', [
+        ['Inputs', 'input', null, [1,1,8], 'x', 'Shared input vector.'],
+        ['ADALINE 1', 'fc', [1,1,8], [1,1,4], 'w₁·x + b₁', 'Parallel adaptive linear unit 1.'],
+        ['ADALINE 2', 'fc', [1,1,8], [1,1,4], 'w₂·x + b₂', 'Parallel adaptive linear unit 2.'],
+        ['Logic Out', 'output', [1,1,4], [1,1,1], 'AND/OR/MAJ', 'Combines unit votes.']
+      ]),
+      buildSimpleModel('neocognitron', 'Neocognitron', 1980, ERAS[0], 'Early CNN', '16×16×1', 'Hierarchical S-cell and C-cell precursor to modern CNNs.', [
+        ['Input', 'input', null, [16,16,1], '16×16', 'Visual pattern grid.'],
+        ['S1 Layer', 'conv', [16,16,1], [12,12,8], 'Feature Detect', 'Simple cells detect local edges.'],
+        ['C1 Layer', 'pool', [12,12,8], [6,6,8], 'Shift Tolerance', 'Complex cells pool features for shift invariance.'],
+        ['S2 Layer', 'conv', [6,6,8], [4,4,16], 'Complex Detect', 'Combines edges into shapes.'],
+        ['C2 Output', 'output', [4,4,16], [1,1,10], 'Recognize', 'Outputs recognized pattern.']
+      ]),
+      buildSimpleModel('hopfield', 'Hopfield Network', 1982, ERAS[0], 'N²', 'N Binary', 'Symmetric recurrent associative memory minimizing energy.', [
+        ['State Input', 'input', null, [1,1,16], 's(0)', 'Initial corrupted memory pattern.'],
+        ['Energy Loop 1', 'recurrent', [1,1,16], [1,1,16], 'E = -½sᵀWs', 'Updates neurons asynchronously to lower energy.'],
+        ['Energy Loop 2', 'recurrent', [1,1,16], [1,1,16], 'Converge', 'Settles into nearest stored attractor state.'],
+        ['Recall Out', 'output', [1,1,16], [1,1,16], 's*', 'Recovered clean memory.']
+      ]),
+      buildSimpleModel('som', 'Self-Organizing Map (SOM)', 1982, ERAS[0], 'Grid', 'x ∈ ℝᵈ', 'Competitive unsupervised 2D topology-preserving map.', [
+        ['Data Input', 'input', null, [1,1,16], 'x ∈ ℝ¹⁶', 'High-dimensional input vector.'],
+        ['BMU Match', 'fc', [1,1,16], [8,8,1], 'argmin ‖x−w‖', 'Finds Best Matching Unit on 2D lattice.'],
+        ['Neighborhood', 'conv', [8,8,1], [8,8,1], 'Gaussian Update', 'Pulls neighbor weights toward input.'],
+        ['2D Map Out', 'output', [8,8,1], [8,8,1], 'Cluster Grid', 'Topology-preserving cluster map.']
+      ]),
+      buildSimpleModel('boltzmann', 'Boltzmann Machine', 1985, ERAS[0], 'Energy', 'Visible+Hidden', 'Stochastic energy-based recurrent generative network.', [
+        ['Visible', 'input', null, [1,1,16], 'v', 'Observed binary units.'],
+        ['Hidden 1', 'recurrent', [1,1,16], [1,1,16], 'Gibbs Sample', 'Stochastic symmetric connections.'],
+        ['Hidden 2', 'recurrent', [1,1,16], [1,1,16], 'Energy Min', 'Learns joint data distribution.'],
+        ['Output', 'output', [1,1,16], [1,1,16], 'P(v)', 'Reconstructed sample.']
+      ]),
+      buildSimpleModel('mlp', 'MLP (Multilayer Perceptron)', 1986, ERAS[0], 'Dense', '784-D', 'Classic deep feedforward network trained via backpropagation.', [
+        ['Input', 'input', null, [1,1,784], '784', 'Flattened input features.'],
+        ['Hidden 1', 'fc', [1,1,784], [1,1,512], 'Dense + ReLU', 'Learns non-linear feature combinations.'],
+        ['Hidden 2', 'fc', [1,1,512], [1,1,256], 'Dense + ReLU', 'Deeper abstract representation.'],
+        ['Hidden 3', 'fc', [1,1,256], [1,1,128], 'Dense + ReLU', 'Compact task features.'],
+        ['Output', 'output', [1,1,128], [1,1,10], 'Softmax', 'Final class probabilities.']
+      ]),
+      buildSimpleModel('rbm', 'Restricted Boltzmann Machine', 1986, ERAS[0], 'Bipartite', 'v ∈ ℝᵐ', 'Bipartite energy model with no intra-layer links.', [
+        ['Visible v', 'input', null, [1,1,64], 'v', 'Input visible units.'],
+        ['Hidden h', 'fc', [1,1,64], [1,1,32], 'P(h|v) = σ(Wv+b)', 'Conditional sampling without hidden-hidden edges.'],
+        ['Recon v̂', 'output', [1,1,32], [1,1,64], 'P(v|h)', 'Contrastive Divergence reconstruction.']
+      ]),
+      buildSimpleModel('elman-rnn', 'Elman RNN', 1990, ERAS[0], 'SRN', 'Seq[T]', 'Simple Recurrent Network with hidden-state context copy.', [
+        ['Input xₜ', 'input', null, [1,1,32], 'xₜ', 'Current time step input.'],
+        ['Hidden hₜ', 'recurrent', [1,1,32], [1,1,64], 'tanh(Wx+Uhₜ₋₁)', 'Combines input with previous hidden state.'],
+        ['Context cₜ', 'recurrent', [1,1,64], [1,1,64], 'Copy hₜ₋₁', 'Stores memory of previous step.'],
+        ['Output yₜ', 'output', [1,1,64], [1,1,16], 'Softmax', 'Time-step prediction.']
+      ]),
+      buildSimpleModel('jordan-rnn', 'Jordan RNN', 1991, ERAS[0], 'SRN', 'Seq[T]', 'Feeds previous output back into the context layer.', [
+        ['Input xₜ', 'input', null, [1,1,32], 'xₜ', 'Current time step input.'],
+        ['Hidden hₜ', 'recurrent', [1,1,32], [1,1,64], 'tanh', 'Processes input + previous output context.'],
+        ['Output yₜ', 'output', [1,1,64], [1,1,16], 'Feedback', 'Predicted output fed back as next context.']
+      ]),
+      buildSimpleModel('tdnn', 'TDNN (Time-Delay NN)', 1991, ERAS[0], '1D Conv', 'Audio[T×F]', 'Temporal sliding window network for speech recognition.', [
+        ['Spectrogram', 'input', null, [32,16,1], 'T×F', 'Time-frequency audio patch.'],
+        ['Delay Layer 1', 'conv', [32,16,1], [28,1,32], '1D Conv k=5', 'Captures short phoneme transitions.'],
+        ['Delay Layer 2', 'conv', [28,1,32], [22,1,64], '1D Conv k=7', 'Aggregates longer word context.'],
+        ['Output', 'output', [22,1,64], [1,1,10], 'Softmax', 'Phoneme/word probabilities.']
+      ]),
+      buildSimpleModel('rbfn', 'RBFN', 1995, ERAS[0], 'Gaussian', 'x ∈ ℝᵈ', 'Uses radial Gaussian basis functions in the hidden layer.', [
+        ['Input', 'input', null, [1,1,8], 'x', 'Continuous feature vector.'],
+        ['RBF Centers', 'fc', [1,1,8], [1,1,32], 'exp(-‖x-c‖²/2σ²)', 'Measures distance to learned prototype centers.'],
+        ['Linear Out', 'output', [1,1,32], [1,1,4], 'Weighted Sum', 'Linear combination of RBF responses.']
+      ]),
+      buildSimpleModel('lstm', 'LSTM', 1997, ERAS[0], 'Gated', 'Seq[T]', 'Long Short-Term Memory with Forget, Input, and Output gates.', [
+        ['Input xₜ', 'input', null, [1,1,64], 'xₜ, hₜ₋₁', 'Current sequence token + previous state.'],
+        ['Forget Gate', 'recurrent', [1,1,64], [1,1,128], 'fₜ = σ(Wf·x)', 'Decides what to erase from cell memory.'],
+        ['Input Gate', 'recurrent', [1,1,128], [1,1,128], 'iₜ ⊙ c̃ₜ', 'Decides what new info to store.'],
+        ['Cell State cₜ', 'residual', [1,1,128], [1,1,128], 'cₜ = fₜ⊙cₜ₋₁ + iₜ⊙c̃ₜ', 'Additive memory highway prevents vanishing gradients.'],
+        ['Output Gate', 'output', [1,1,128], [1,1,128], 'hₜ = oₜ⊙tanh(cₜ)', 'Exposes gated hidden state.']
+      ]),
+      buildSimpleModel('birnn', 'Bidirectional RNN', 1997, ERAS[0], 'Bi-Dir', 'Seq[T]', 'Reads sequence both forward and backward simultaneously.', [
+        ['Sequence', 'input', null, [1,1,64], 'x₁..xᵀ', 'Full sequence input.'],
+        ['Forward RNN', 'recurrent', [1,1,64], [1,1,128], '→ hₜ', 'Processes past to future.'],
+        ['Backward RNN', 'recurrent', [1,1,64], [1,1,128], '← hₜ', 'Processes future to past.'],
+        ['Concat Out', 'output', [1,1,256], [1,1,32], '[→h ; ←h]', 'Merges both contexts for prediction.']
+      ]),
+      buildSimpleModel('esn', 'Echo State Network', 2000, ERAS[0], 'Reservoir', 'Seq[T]', 'Large fixed random recurrent reservoir with trainable linear readout.', [
+        ['Input', 'input', null, [1,1,16], 'u(t)', 'Streaming signal.'],
+        ['Reservoir', 'recurrent', [1,1,16], [1,1,256], 'Fixed Sparse W', 'Projects input into rich dynamic echo state.'],
+        ['Readout', 'output', [1,1,256], [1,1,8], 'Trainable W_out', 'Fast ridge-regression output layer.']
+      ]),
+      buildSimpleModel('dbn', 'Deep Belief Network (DBN)', 2006, ERAS[0], 'Stacked RBM', '784-D', 'Greedy layer-wise pretrained stack of RBMs.', [
+        ['Visible', 'input', null, [1,1,784], '784', 'Input data vector.'],
+        ['RBM 1', 'autoencoder', [1,1,784], [1,1,500], 'Greedy Pretrain', 'First latent feature layer.'],
+        ['RBM 2', 'autoencoder', [1,1,500], [1,1,500], 'Greedy Pretrain', 'Second latent layer.'],
+        ['RBM 3', 'autoencoder', [1,1,500], [1,1,200], 'Greedy Pretrain', 'Top abstract representation.'],
+        ['Classifier', 'output', [1,1,200], [1,1,10], 'Fine-tuned', 'Supervised classification head.']
+      ]),
+      buildSimpleModel('dbm', 'Deep Boltzmann Machine', 2006, ERAS[0], 'Undirected', '784-D', 'Deep undirected energy-based generative model.', [
+        ['Visible v', 'input', null, [1,1,784], 'v', 'Observed units.'],
+        ['Hidden h¹', 'autoencoder', [1,1,784], [1,1,500], 'Bidirectional', 'Bottom-up and top-down connections.'],
+        ['Hidden h²', 'autoencoder', [1,1,500], [1,1,500], 'Bidirectional', 'Deep latent energy layer.'],
+        ['Output', 'output', [1,1,500], [1,1,784], 'Sample v̂', 'Generated sample.']
+      ]),
+      buildSimpleModel('deep-ae', 'Deep Autoencoder', 2007, ERAS[0], 'Symmetric', '784-D', 'Compresses input into a low-D bottleneck then reconstructs it.', [
+        ['Input x', 'input', null, [1,1,784], '784', 'Original input.'],
+        ['Enc 1', 'autoencoder', [1,1,784], [1,1,256], 'Dense + ReLU', 'Encodes to 256-D.'],
+        ['Bottleneck z', 'fc', [1,1,256], [1,1,32], 'Latent Code', 'Compact 32-D bottleneck.'],
+        ['Dec 1', 'upsample', [1,1,32], [1,1,256], 'Dense + ReLU', 'Expands back to 256-D.'],
+        ['Recon x̂', 'output', [1,1,256], [1,1,784], 'Sigmoid', 'Reconstructed input.']
+      ]),
+      buildSimpleModel('sdae', 'Stacked Denoising AE', 2009, ERAS[0], 'Robust AE', '784-D', 'Trained to reconstruct clean data from randomly corrupted input.', [
+        ['Corrupted x̃', 'input', null, [1,1,784], 'x + Noise', 'Masked/noisy input vector.'],
+        ['Enc 1', 'autoencoder', [1,1,784], [1,1,500], 'Denoise L1', 'Extracts robust features.'],
+        ['Enc 2', 'autoencoder', [1,1,500], [1,1,128], 'Denoise L2', 'Deep latent code.'],
+        ['Clean Out x̂', 'output', [1,1,128], [1,1,784], 'MSE Loss', 'Clean reconstructed output.']
+      ]),
+
+      // --- ERA 2: EARLY CNNs (1980–2013) ---
+      buildSimpleModel('early-lenet', 'Early LeNet', 1989, ERAS[1], '~10K', '16×16×1', 'Early backprop-trained convolutional zip-code recognizer.', [
+        ['Input', 'input', null, [16,16,1], '16×16×1', 'Grayscale digit.'],
+        ['H1 Conv', 'conv', [16,16,1], [8,8,12], '5×5, s=2', '12 feature maps.'],
+        ['H2 Conv', 'conv', [8,8,12], [4,4,12], '5×5, s=2', 'Subsampled conv maps.'],
+        ['H3 FC', 'fc', [4,4,12], [1,1,30], 'Dense', 'Hidden dense layer.'],
+        ['Output', 'output', [1,1,30], [1,1,10], 'Softmax', 'Digits 0–9.']
+      ]),
+      buildSimpleModel('lenet-5', 'LeNet-5', 1998, ERAS[1], '60K', '32×32×1', 'Classic Conv → AvgPool → Conv → AvgPool → FC digit recognizer.', [
+        ['Input', 'input', null, [32,32,1], '32×32×1', 'Padded MNIST digit image.'],
+        ['C1 Conv', 'conv', [32,32,1], [28,28,6], '5×5, s=1', '6 edge/stroke feature maps.'],
+        ['S2 Pool', 'pool', [28,28,6], [14,14,6], 'AvgPool 2×2', 'Halves spatial size.'],
+        ['C3 Conv', 'conv', [14,14,6], [10,10,16], '5×5, s=1', '16 composite shape maps.'],
+        ['S4 Pool', 'pool', [10,10,16], [5,5,16], 'AvgPool 2×2', 'Downsamples to 5×5×16.'],
+        ['C5 / F6', 'fc', [5,5,16], [1,1,120], 'Dense 120→84', 'Fully connected reasoning.'],
+        ['Output', 'output', [1,1,84], [1,1,10], 'Softmax', 'Digit probabilities 0–9.']
+      ]),
+      buildSimpleModel('alexnet', 'AlexNet', 2012, ERAS[1], '61M', '227×227×3', 'ImageNet 2012 breakthrough—ReLU, Dropout, GPU-trained deep CNN.', [
+        ['Input', 'input', null, [227,227,3], '227×227×3', 'RGB image input.'],
+        ['Conv 1', 'conv', [227,227,3], [55,55,96], '11×11, s=4 + ReLU', '96 large filters capture low-level features.'],
+        ['MaxPool 1', 'pool', [55,55,96], [27,27,96], '3×3, s=2', 'Overlapping max pool.'],
+        ['Conv 2', 'conv', [27,27,96], [27,27,256], '5×5, p=2 + ReLU', '256 texture maps.'],
+        ['MaxPool 2', 'pool', [27,27,256], [13,13,256], '3×3, s=2', 'Compresses to 13×13.'],
+        ['Conv 3', 'conv', [13,13,256], [13,13,384], '3×3, p=1', 'Deep semantic layer 3.'],
+        ['Conv 4', 'conv', [13,13,384], [13,13,384], '3×3, p=1', 'Deep semantic layer 4.'],
+        ['Conv 5', 'conv', [13,13,384], [13,13,256], '3×3, p=1', 'Object part detector.'],
+        ['MaxPool 3', 'pool', [13,13,256], [6,6,256], '3×3, s=2', 'Compact 6×6×256 tensor.'],
+        ['FC 6', 'fc', [6,6,256], [1,1,4096], 'Dense + Dropout', '4,096 neurons.'],
+        ['FC 7', 'fc', [1,1,4096], [1,1,4096], 'Dense + Dropout', '4,096 neurons.'],
+        ['FC 8 Out', 'output', [1,1,4096], [1,1,1000], 'Softmax', '1,000 ImageNet classes.']
+      ]),
+      buildSimpleModel('zfnet', 'ZFNet', 2013, ERAS[1], '62M', '224×224×3', 'Refined AlexNet with 7×7 stride-2 first layer.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Conv 1', 'conv', [224,224,3], [110,110,96], '7×7, s=2', 'Retains sharper low-level features.'],
+        ['Pool 1', 'pool', [110,110,96], [55,55,96], '3×3, s=2', 'Downsamples.'],
+        ['Conv 2', 'conv', [55,55,96], [26,26,256], '5×5, s=2', 'Mid-level textures.'],
+        ['Conv 3–5', 'conv', [13,13,256], [13,13,256], '3×3×3', 'Deep semantics.'],
+        ['FC 6–7', 'fc', [6,6,256], [1,1,4096], 'Dense', 'Classifier head.'],
+        ['Output', 'output', [1,1,4096], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('nin', 'Network in Network (NiN)', 2013, ERAS[1], '1.0M', '224×224×3', 'Introduced 1×1 convolutions (MLPConv) & Global Average Pooling.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['MLPConv 1', 'conv', [224,224,3], [55,55,96], '11×11 + 1×1×2', 'Micro-network per spatial patch.'],
+        ['MLPConv 2', 'conv', [27,27,96], [27,27,256], '5×5 + 1×1×2', 'Channel-wise non-linearity.'],
+        ['MLPConv 3', 'conv', [13,13,256], [13,13,1000], '3×3 + 1×1×2', 'Outputs 1,000 class feature maps.'],
+        ['Global AvgPool', 'output', [13,13,1000], [1,1,1000], 'GAP + Softmax', 'Eliminates giant FC layers entirely.']
+      ]),
+      buildSimpleModel('overfeat', 'OverFeat', 2013, ERAS[1], '145M', '231×231×3', 'Unified sliding-window CNN for classification, localization, and detection.', [
+        ['Input', 'input', null, [231,231,3], '231×231×3', 'Multi-scale pyramid image.'],
+        ['Conv 1–5', 'conv', [231,231,3], [12,12,1024], 'Multi-Scale', 'Shared convolutional feature extractor.'],
+        ['Conv FC', 'fc', [12,12,1024], [6,6,4096], 'Convolutional FC', 'Enables dense sliding-window inference.'],
+        ['Cls + BBox', 'output', [6,6,4096], [1,1,1004], 'Dual Head', 'Simultaneous class & bounding box output.']
+      ]),
+      buildSimpleModel('rcnn', 'R-CNN', 2013, ERAS[1], 'Region', '~2K Regions', 'Extracts CNN features from Selective Search region proposals.', [
+        ['Input + SS', 'input', null, [224,224,3], '2K Warped RoIs', 'Selective Search crops ~2,000 candidate boxes.'],
+        ['AlexNet CNN', 'conv', [224,224,3], [6,6,256], 'Shared Backbone', 'Runs forward pass per region proposal.'],
+        ['FC Features', 'fc', [6,6,256], [1,1,4096], '4096-D Vector', 'Rich per-region representation.'],
+        ['SVM + Reg', 'output', [1,1,4096], [1,1,24], 'Class + Box', 'Per-class SVM & bbox regression.']
+      ]),
+
+      // --- ERA 3: MAJOR CNN FAMILIES (2014–2016) ---
+      buildVGG('vgg-11', 'VGG-11', [1,1,2,2,2], '132.9M'),
+      buildVGG('vgg-13', 'VGG-13', [2,2,2,2,2], '133.0M'),
+      buildVGG('vgg-16', 'VGG-16', [2,2,3,3,3], '138.4M'),
+      buildVGG('vgg-19', 'VGG-19', [2,2,4,4,4], '143.7M'),
+      buildSimpleModel('inception-v1', 'GoogLeNet / Inception-v1', 2014, ERAS[2], '6.8M', '224×224×3', 'Parallel 1×1, 3×3, 5×5, and MaxPool branches concatenated along channels.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stem Conv', 'conv', [224,224,3], [56,56,64], '7×7/s2 + Pool', 'Initial downsampling stem.'],
+        ['Inc 3a (1×1)', 'inception', [28,28,192], [28,28,64], '1×1 Branch', 'Fine pixel correlations.', { group: 'inc3', zOff: -3.2 }],
+        ['Inc 3a (3×3)', 'inception', [28,28,192], [28,28,128], '1×1→3×3', 'Medium receptive field.', { group: 'inc3', zOff: -1.1 }],
+        ['Inc 3a (5×5)', 'inception', [28,28,192], [28,28,32], '1×1→5×5', 'Wide receptive field.', { group: 'inc3', zOff: 1.1 }],
+        ['Inc 3a (Pool)', 'pool', [28,28,192], [28,28,32], 'MaxPool→1×1', 'Parallel pooling.', { group: 'inc3', zOff: 3.2 }],
+        ['Concat 3a', 'conv', [28,28,192], [28,28,256], 'Channel Concat', '64+128+32+32 = 256 channels.'],
+        ['Inc 4a–4e', 'inception', [28,28,256], [14,14,832], '5 Modules', 'Deep multi-scale stages.'],
+        ['Inc 5a–5b', 'inception', [14,14,832], [7,7,1024], '2 Modules', 'Final semantic aggregation.'],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Global AvgPool', 'Outputs 1,000 ImageNet classes.']
+      ]),
+      buildUNetFamily('u-net', 'U-Net (2D)', 2015, ERAS[2], '31.0M', 'Conv'),
+      {
+        id: 'u-net-3d',
+        name: '3D U-Net (Volumetric)',
+        year: 2016,
+        era: ERAS[2],
+        params: '19.1M',
+        input: '64×64×64×1',
+        layout: 'unet',
+        summary: '3D volumetric Encoder–Decoder using 3×3×3 convolutions, 3D MaxPool, and 3D skip bridges for MRI/CT segmentation.',
+        layers: enrichLayerPipeline([
+          mkLayer('e1', '3D Enc 1', 'conv', [64,64,1], [64,64,64], '2× Conv3d(3×3×3)', 'Extracts 3D volumetric edges across X, Y, Z slices.', { uPos: [-7.5, 4.0] }),
+          mkLayer('e2', '3D Enc 2', 'conv', [32,32,64], [32,32,128], 'MaxPool3d + 2× Conv3d', 'Downsamples 3D volume height, width, and depth by 2.', { uPos: [-5.2, 2.0] }),
+          mkLayer('e3', '3D Enc 3', 'conv', [16,16,128], [16,16,256], 'MaxPool3d + 2× Conv3d', 'Captures 3D organ/tumor geometry across slices.', { uPos: [-3.0, 0.0] }),
+          mkLayer('bot', '3D Bottleneck', 'residual', [8,8,256], [8,8,512], '2× Conv3d(3×3×3)', 'Deepest 3D semantic voxel representation.', { uPos: [0.0, -3.2] }),
+          mkLayer('d3', '3D Dec 3', 'upsample', [8,8,512], [16,16,256], 'UpConv3d + Skip Concat', 'Upsamples 3D volume and merges 3D Enc 3 voxels.', { uPos: [3.2, 0.0], bridgeFrom: 'e3' }),
+          mkLayer('d2', '3D Dec 2', 'upsample', [16,16,256], [32,32,128], 'UpConv3d + Skip Concat', 'Upsamples and restores fine 3D boundaries.', { uPos: [5.4, 2.0], bridgeFrom: 'e2' }),
+          mkLayer('d1', '3D Dec 1', 'upsample', [32,32,128], [64,64,64], 'UpConv3d + Skip Concat', 'Restores original 64×64×64 voxel grid.', { uPos: [7.6, 4.0], bridgeFrom: 'e1' }),
+          mkLayer('out', '3D Mask 1×1×1', 'output', [64,64,64], [64,64,3], 'Conv3d(1×1×1) + Softmax', 'Outputs per-voxel 3D segmentation labels.', { uPos: [10.0, 4.0] })
+        ])
+      },
+      buildSimpleModel('vae', 'VAE (Variational AE)', 2013, ERAS[0], 'Probabilistic', '28×28×1', 'Encodes input into a smooth Gaussian latent distribution (μ, σ) then samples z to reconstruct.', [
+        ['Input Image', 'input', null, [28,28,1], '28×28×1', 'Input sample image.'],
+        ['Encoder', 'autoencoder', [28,28,1], [1,1,256], 'Conv/Dense + ReLU', 'Compresses image into hidden features.'],
+        ['Latent μ, σ', 'fc', [1,1,256], [1,1,16], 'Reparam: z = μ + σ·ε', 'Learns mean and variance for smooth latent sampling.'],
+        ['Decoder', 'upsample', [1,1,16], [28,28,16], 'Deconv/Dense + ReLU', 'Expands sampled latent vector back to spatial grid.'],
+        ['Recon x̂', 'output', [28,28,16], [28,28,1], 'KL + Recon Loss', 'Generates reconstructed or novel image.']
+      ]),
+      buildSimpleModel('fcn', 'FCN (Fully Conv Net)', 2015, ERAS[2], '134M', '512×512×3', 'Replaced dense FC layers with 1×1 convs & transposed upsampling for pixel segmentation.', [
+        ['Input', 'input', null, [512,512,3], '512×512×3', 'Full-res image.'],
+        ['Conv Encoder', 'conv', [512,512,3], [16,16,512], 'VGG Backbone', 'Downsamples 32×.'],
+        ['1×1 Score Map', 'conv', [16,16,512], [16,16,21], '1×1 Conv', 'Per-class heatmaps.'],
+        ['Deconv Up 32×', 'upsample', [16,16,21], [512,512,21], 'ConvTranspose2d', 'Restores dense pixel mask.'],
+        ['Pixel Mask', 'output', [512,512,21], [512,512,21], 'Argmax', 'Per-pixel class labels.']
+      ]),
+      buildSimpleModel('faster-rcnn', 'Faster R-CNN', 2015, ERAS[2], '41.5M', '800×800×3', 'Added a learnable Region Proposal Network (RPN) directly on shared CNN feature maps.', [
+        ['Input Image', 'input', null, [800,800,3], '800×800×3', 'Object detection image.'],
+        ['Backbone CNN', 'conv', [800,800,3], [50,50,512], 'ResNet/VGG', 'Shared dense feature map.'],
+        ['RPN', 'inception', [50,50,512], [50,50,256], 'Anchor Boxes', 'Proposes candidate object regions.'],
+        ['RoI Pooling', 'pool', [50,50,512], [7,7,512], 'Fixed 7×7 Grid', 'Extracts uniform features per proposal.'],
+        ['Cls + BBox', 'output', [7,7,512], [1,1,84], 'Dual Head', 'Class probabilities + refined box coords.']
+      ]),
+      buildResNet('resnet-18', 'ResNet-18', [2,2,2,2], false, '11.7M'),
+      buildResNet('resnet-34', 'ResNet-34', [3,4,6,3], false, '21.8M'),
+      buildResNet('resnet-50', 'ResNet-50', [3,4,6,3], true, '25.6M'),
+      buildResNet('resnet-101', 'ResNet-101', [3,4,23,3], true, '44.5M'),
+      buildResNet('resnet-152', 'ResNet-152', [3,8,36,3], true, '60.2M'),
+      buildSimpleModel('inception-v4', 'Inception-v4', 2016, ERAS[2], '42.7M', '299×299×3', 'Cleaner, uniform Inception architecture with dedicated Reduction blocks.', [
+        ['Input', 'input', null, [299,299,3], '299×299×3', 'High-res RGB input.'],
+        ['Stem', 'conv', [299,299,3], [35,35,384], 'Uniform Stem', 'Clean downsampling.'],
+        ['Inception-A (×4)', 'inception', [35,35,384], [35,35,384], 'Multi-Branch', '35×35 stage.'],
+        ['Inception-B (×7)', 'inception', [17,17,1024], [17,17,1024], '1×7 / 7×1', '17×17 stage.'],
+        ['Inception-C (×3)', 'inception', [8,8,1536], [8,8,1536], '1×3 / 3×1', '8×8 stage.'],
+        ['GAP + Softmax', 'output', [8,8,1536], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('inception-resnet-v1', 'Inception-ResNet-v1', 2016, ERAS[2], '24M', '299×299×3', 'Hybrid combining Inception multi-branch filters with ResNet residual additions.', [
+        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
+        ['Stem', 'conv', [299,299,3], [35,35,256], 'Stem', 'Initial convs.'],
+        ['IncRes-A (×5)', 'residual', [35,35,256], [35,35,256], 'Multi+Skip', 'Residual Inception A.', { skipFrom: 'l_1' }],
+        ['IncRes-B (×10)', 'residual', [17,17,896], [17,17,896], 'Multi+Skip', 'Residual Inception B.', { skipFrom: 'l_2' }],
+        ['IncRes-C (×5)', 'residual', [8,8,1792], [8,8,1792], 'Multi+Skip', 'Residual Inception C.', { skipFrom: 'l_3' }],
+        ['GAP + Softmax', 'output', [8,8,1792], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('inception-resnet-v2', 'Inception-ResNet-v2', 2016, ERAS[2], '55.8M', '299×299×3', 'Heavier high-accuracy hybrid combining Inception-v4 stem with residual scaling.', [
+        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
+        ['Inc-v4 Stem', 'conv', [299,299,3], [35,35,384], 'Rich Stem', 'High-capacity stem.'],
+        ['IncRes-A (×5)', 'residual', [35,35,384], [35,35,384], 'Multi+Skip', 'Scaled residual A.', { skipFrom: 'l_1' }],
+        ['IncRes-B (×10)', 'residual', [17,17,1152], [17,17,1152], 'Multi+Skip', 'Scaled residual B.', { skipFrom: 'l_2' }],
+        ['IncRes-C (×5)', 'residual', [8,8,2048], [8,8,2048], 'Multi+Skip', 'Scaled residual C.', { skipFrom: 'l_3' }],
+        ['GAP + Softmax', 'output', [8,8,2048], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('xception', 'Xception', 2016, ERAS[2], '22.9M', '299×299×3', 'Extreme Inception using depthwise separable convolutions + residual skips.', [
+        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
+        ['Entry Flow', 'conv', [299,299,3], [19,19,728], 'SepConv 3×3', 'Decouples spatial and channel correlations.'],
+        ['Middle Flow (×8)', 'residual', [19,19,728], [19,19,728], '8× SepConv+Skip', 'Refines deep semantics.', { skipFrom: 'l_1' }],
+        ['Exit Flow', 'residual', [19,19,728], [10,10,2048], 'SepConv 2048', 'Expands to 2,048 channels.', { skipFrom: 'l_2' }],
+        ['GAP + Softmax', 'output', [10,10,2048], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildResNet('resnext-50', 'ResNeXt-50', [3,4,6,3], true, '25.0M', 1, false, true),
+      buildResNet('wide-resnet', 'Wide ResNet-50-2', [3,4,6,3], true, '68.9M', 2, false, false),
+      buildDenseNet('densenet-121', 'DenseNet-121', [6,12,24,16], '8.0M', 32),
+      buildDenseNet('densenet-169', 'DenseNet-169', [6,12,32,32], '14.1M', 32),
+      buildDenseNet('densenet-201', 'DenseNet-201', [6,12,48,32], '20.0M', 32),
+      buildSimpleModel('squeezenet', 'SqueezeNet', 2016, ERAS[2], '1.2M', '224×224×3', 'AlexNet accuracy with 50× fewer params using Fire modules.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Conv1 + Pool', 'conv', [224,224,3], [55,55,96], '7×7/s2', 'Initial stem.'],
+        ['Fire 2–4', 'inception', [55,55,96], [55,55,256], '1×1→1×1/3×3', 'Squeeze + Expand.'],
+        ['Fire 5–8', 'inception', [27,27,256], [27,27,512], '1×1→1×1/3×3', 'Mid-network Fire modules.'],
+        ['Conv10 + GAP', 'output', [13,13,512], [1,1,1000], '1×1 Conv', 'No FC layers; under 5 MB.']
+      ]),
+      buildSimpleModel('enet', 'ENet', 2016, ERAS[2], '0.4M', '512×512×3', 'Ultra-fast real-time semantic segmentation network.', [
+        ['Input', 'input', null, [512,512,3], '512×512×3', 'Camera frame.'],
+        ['Initial Block', 'conv', [512,512,3], [256,256,16], 'Conv + Pool', 'Early downsample.'],
+        ['Bottleneck 1–3', 'residual', [128,128,64], [64,64,128], 'Dilated/Asym', 'Large receptive field cheaply.', { skipFrom: 'l_1' }],
+        ['Decoder Up', 'upsample', [64,64,128], [512,512,16], 'MaxUnpool', 'Uses saved pooling indices.'],
+        ['Mask Out', 'output', [512,512,16], [512,512,19], '1×1 Conv', 'Real-time pixel segmentation.']
+      ]),
+
+      // --- ERA 4: ADVANCED CNNs & EFFICIENTNET (2017–2019) ---
+      buildSimpleModel('mobilenet-v1', 'MobileNet-v1', 2017, ERAS[3], '4.2M', '224×224×3', 'Introduced depthwise separable convolutions for mobile AI.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Conv Stem', 'conv', [224,224,3], [112,112,32], '3×3/s2', 'Standard stem.'],
+        ['DW-Sep 1–5', 'mbconv', [112,112,32], [28,28,256], 'DW + PW', '8–9× fewer FLOPs than standard 3×3.'],
+        ['DW-Sep 6–13', 'mbconv', [28,28,256], [7,7,1024], 'DW + PW', 'Deep mobile feature maps.'],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('nasnet-mobile', 'NASNet-Mobile', 2017, ERAS[3], '5.3M', '224×224×3', 'Architecture discovered automatically by Reinforcement Learning.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stem', 'conv', [224,224,3], [56,56,32], '3×3/s2', 'Initial stem.'],
+        ['Normal Cells', 'inception', [56,56,32], [28,28,128], 'RL-Searched', 'Repeated optimal cell motif.'],
+        ['Reduction Cells', 'pool', [28,28,128], [7,7,1056], 'RL-Searched', 'Downsamples spatial maps.'],
+        ['GAP + Softmax', 'output', [7,7,1056], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildResNet('se-resnet-50', 'SE-ResNet-50', [3,4,6,3], true, '28.1M', 1, true, false),
+      buildResNet('resnext-101', 'ResNeXt-101', [3,4,23,3], true, '88.8M', 1, false, true),
+      buildSimpleModel('darknet-19', 'Darknet-19', 2017, ERAS[3], '20.8M', '224×224×3', 'Fast backbone of YOLOv2 combining 3×3 convs and 1×1 bottlenecks.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stage 1–3', 'conv', [224,224,3], [28,28,256], '3×3 + 1×1', 'Alternating compression convs.'],
+        ['Stage 4–5', 'conv', [28,28,256], [7,7,1024], '3×3 + 1×1', 'High-speed detection features.'],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], '1×1 Conv', 'Fast classification head.']
+      ]),
+      buildSimpleModel('shufflenet-v1', 'ShuffleNet-v1', 2017, ERAS[3], '1.4M', '224×224×3', 'Pointwise group convolutions + Channel Shuffle.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stem', 'conv', [224,224,3], [56,56,24], '3×3/s2', 'Lightweight stem.'],
+        ['Shuffle Stage 2–4', 'mbconv', [56,56,24], [7,7,960], 'GConv + Shuffle', 'Permutes channels across groups.'],
+        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', 'Ultra-fast edge inference.']
+      ]),
+      buildSimpleModel('mobilenet-v2', 'MobileNet-v2', 2018, ERAS[3], '3.5M', '224×224×3', 'Inverted residuals & linear bottlenecks.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Conv Stem', 'conv', [224,224,3], [112,112,32], '3×3/s2', 'Stem layer.'],
+        ['InvRes 1–4', 'mbconv', [112,112,32], [28,28,64], 'Expand 6×', 'Narrow→Wide→Narrow residual.', { skipFrom: 'l_1' }],
+        ['InvRes 5–7', 'mbconv', [28,28,64], [7,7,320], 'Expand 6×', 'Linear bottleneck projection.', { skipFrom: 'l_2' }],
+        ['1×1 + GAP', 'output', [7,7,320], [1,1,1000], '1280-D → 1000', 'Only 3.5M parameters.']
+      ], 'resnet'),
+      buildSimpleModel('shufflenet-v2', 'ShuffleNet-v2', 2018, ERAS[3], '2.3M', '224×224×3', 'Memory-access-cost (MAC) optimized channel splitting.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stem', 'conv', [224,224,3], [56,56,24], '3×3/s2', 'Stem.'],
+        ['Split+Shuffle', 'mbconv', [56,56,24], [7,7,1024], 'Channel Split', 'Fastest real-world mobile latency.'],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('mnasnet', 'MnasNet', 2018, ERAS[3], '4.4M', '224×224×3', 'Hardware-aware NAS directly optimizing phone latency.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['MBConv (SE)', 'mbconv', [112,112,32], [7,7,320], '3×3 / 5×5', 'Mixed kernel mobile blocks.'],
+        ['GAP + Softmax', 'output', [7,7,320], [1,1,1000], 'Softmax', 'Latency-optimal head.']
+      ]),
+      // COMPLETE EFFICIENTNET B0 -> B7 (ALL UNROLLED!)
+      buildEfficientNet('efficientnet-b0', 'EfficientNet-B0', 224, [1,2,2,3,3,4,1], 1.0, '5.3M'),
+      buildEfficientNet('efficientnet-b1', 'EfficientNet-B1', 240, [2,3,3,4,4,5,2], 1.0, '7.8M'),
+      buildEfficientNet('efficientnet-b2', 'EfficientNet-B2', 260, [2,3,3,4,4,5,2], 1.1, '9.1M'),
+      buildEfficientNet('efficientnet-b3', 'EfficientNet-B3', 300, [2,3,3,5,5,6,2], 1.2, '12.2M'),
+      buildEfficientNet('efficientnet-b4', 'EfficientNet-B4', 380, [2,4,4,6,6,8,2], 1.4, '19.3M'),
+      buildEfficientNet('efficientnet-b5', 'EfficientNet-B5', 456, [3,5,5,7,7,9,3], 1.6, '30.4M'),
+      buildEfficientNet('efficientnet-b6', 'EfficientNet-B6', 528, [3,6,6,8,8,11,3], 1.8, '43.0M'),
+      buildEfficientNet('efficientnet-b7', 'EfficientNet-B7', 600, [4,7,7,10,10,13,4], 2.0, '66.3M'),
+      buildSimpleModel('res2net', 'Res2Net', 2019, ERAS[3], '25.7M', '224×224×3', 'Hierarchical multi-scale residual connections within a single block.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Hierarchical S2', 'residual', [56,56,64], [56,56,256], '4 Sub-scales', 'Multi-scale within one block.', { skipFrom: 'l_0' }],
+        ['Hierarchical S3–5', 'residual', [56,56,256], [7,7,2048], 'Cascaded 3×3', 'Stronger receptive field diversity.', { skipFrom: 'l_1' }],
+        ['GAP + Softmax', 'output', [7,7,2048], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('hrnet-w32', 'HRNet-W32', 2019, ERAS[3], '29.3M', '256×256×3', 'Maintains high-resolution representations in parallel throughout the entire network.', [
+        ['Input', 'input', null, [256,256,3], '256×256×3', 'RGB image.'],
+        ['High-Res Stream', 'conv', [64,64,32], [64,64,32], 'Parallel 64×64', 'Never loses crisp spatial detail.'],
+        ['Med-Res Stream', 'conv', [32,32,64], [32,32,64], 'Parallel 32×32', 'Repeated multi-scale fusion.'],
+        ['Low-Res Stream', 'conv', [16,16,128], [16,16,128], 'Parallel 16×16', 'Semantic context stream.'],
+        ['Fused Out', 'output', [64,64,32], [64,64,17], 'Keypoints/Mask', 'Ideal for pose estimation.']
+      ]),
+      buildSimpleModel('cspnet', 'CSPNet', 2019, ERAS[3], 'YOLO Base', '416×416×3', 'Cross-Stage Partial splits feature maps to cut duplicate gradients.', [
+        ['Input', 'input', null, [416,416,3], '416×416×3', 'Detection image.'],
+        ['Split Part A', 'conv', [208,208,64], [208,208,32], 'Dense Block', 'Processed through heavy layers.'],
+        ['Split Part B', 'residual', [208,208,64], [208,208,32], 'Direct Bypass', 'Bypasses directly to transition.', { skipFrom: 'l_0' }],
+        ['Merge + Head', 'output', [13,13,512], [13,13,255], 'Concat', 'Reduces compute by 20%.']
+      ], 'resnet'),
+
+      // --- ERA 5: MODERN CNNs, ViTs, FOUNDATION & STATE-SPACE (2020–2026) ---
+      buildSimpleModel('nfnet', 'NFNet', 2020, ERAS[4], '71M', '224×224×3', 'Normalization-Free ResNet using Adaptive Gradient Clipping (AGC).', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['WS-Conv Stem', 'conv', [224,224,3], [56,56,128], 'No BatchNorm', 'Scaled Weight Standardization.'],
+        ['NF Residual S2–5', 'residual', [56,56,128], [7,7,3072], 'AGC + Skip', 'Trains faster without BN.', { skipFrom: 'l_1' }],
+        ['GAP + Softmax', 'output', [7,7,3072], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('regnety', 'RegNetY', 2020, ERAS[4], '30M', '224×224×3', 'Linearly parameterized width/depth design space + Squeeze-and-Excitation.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Quantized Stages', 'residual', [56,56,64], [7,7,1024], 'Grouped + SE', 'Simple, reproducible CNN family.', { skipFrom: 'l_0' }],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('ghostnet', 'GhostNet', 2020, ERAS[4], '5.2M', '224×224×3', 'Generates extra "ghost" feature maps using cheap linear operations.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Ghost Modules', 'mbconv', [112,112,16], [7,7,960], 'Cheap Linear', 'Cuts FLOPs nearly in half.'],
+        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', 'Efficient edge head.']
+      ]),
+      buildViT('vit-base', 'ViT-Base/16', 12, 768, 12, '86.6M', 2020, ERAS[4]),
+      buildViT('vit-large', 'ViT-Large/16', 24, 1024, 16, '304M', 2020, ERAS[4]),
+      buildViT('vit-huge', 'ViT-Huge/14', 32, 1280, 16, '632M', 2020, ERAS[4]),
+      buildEfficientNet('efficientnetv2-s', 'EfficientNetV2-S', 300, [2,4,4,6,9,15,1], 1.0, '21.5M', true),
+      buildEfficientNet('efficientnetv2-m', 'EfficientNetV2-M', 384, [3,5,5,7,14,18,5], 1.2, '54.1M', true),
+      buildEfficientNet('efficientnetv2-l', 'EfficientNetV2-L', 480, [4,7,7,10,19,25,7], 1.4, '118.5M', true),
+      buildSimpleModel('repvgg', 'RepVGG', 2021, ERAS[4], '25M', '224×224×3', 'Multi-branch during training, mathematically re-parameterized to pure 3×3 stack at inference.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Train Branch', 'inception', [56,56,64], [56,56,64], '3×3 + 1×1 + Id', 'Rich training topology.'],
+        ['Fused 3×3', 'conv', [56,56,64], [7,7,512], 'Pure 3×3 Stack', 'Blazing-fast GPU inference.'],
+        ['GAP + Softmax', 'output', [7,7,512], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('mobilenet-v3', 'MobileNet-v3 Large', 2021, ERAS[4], '5.4M', '224×224×3', 'NAS + Hard-Swish + Squeeze-and-Excitation mobile backbone.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['H-Swish MBConv', 'mbconv', [112,112,16], [7,7,960], 'SE + H-Swish', 'Optimized mobile blocks.'],
+        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('convmixer', 'ConvMixer', 2021, ERAS[4], '21M', '224×224×3', 'Shows patch embeddings + pure depthwise/pointwise convs rival ViT.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Patch Embed', 'conv', [224,224,3], [32,32,768], '7×7 / s7', 'Isotropic patches.'],
+        ['ConvMixer (×8)', 'residual', [32,32,768], [32,32,768], 'DW 9×9 + PW', 'Mixes spatial & channel.', { skipFrom: 'l_1' }],
+        ['GAP + Softmax', 'output', [32,32,768], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildViT('deit-base', 'DeiT-Base', 12, 768, 12, '86M', 2021, ERAS[4], 'Includes distillation token for training on ImageNet-1K only.'),
+      buildSimpleModel('swin-t', 'Swin-T', 2021, ERAS[4], '28.3M', '224×224×3', 'Hierarchical shifted-window Transformer (linear complexity).', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Patch Partition', 'transformer', [224,224,3], [56,56,96], '4×4/s4', 'Fine token grid.'],
+        ['Stage 1–2', 'transformer', [56,56,96], [28,28,192], 'SW-MSA', 'Shifted window attention.'],
+        ['Stage 3–4', 'transformer', [28,28,192], [7,7,768], 'Patch Merge', 'Hierarchical pyramid.'],
+        ['GAP + Softmax', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('swin-b', 'Swin-B', 2021, ERAS[4], '88M', '224×224×3', 'Wider base Swin Transformer with 128 initial channel dim.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stage 1–4', 'transformer', [56,56,128], [7,7,1024], 'SW-MSA (2-2-18-2)', 'Deep shifted-window stack.'],
+        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildUNetFamily('swin-unet', 'Swin-Unet', 2021, ERAS[4], '27M', 'Swin'),
+      buildUNetFamily('transunet', 'TransUNet', 2021, ERAS[4], '105M', 'Trans'),
+      buildSimpleModel('convnext-tiny', 'ConvNeXt-Tiny', 2022, ERAS[4], '28.6M', '224×224×3', 'Modernized ResNet with 7×7 DWConv, LayerNorm, GELU.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Patchify Stem', 'conv', [224,224,3], [56,56,96], '4×4/s4', 'Non-overlapping patches.'],
+        ['Stage 1–4', 'residual', [56,56,96], [7,7,768], 'DW 7×7 + LN + GELU', 'Matches Swin-T.', { skipFrom: 'l_1' }],
+        ['GAP + Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('convnext-base', 'ConvNeXt-Base', 2022, ERAS[4], '89M', '224×224×3', 'Scaled ConvNeXt matching Swin-B capacity.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Stage 1–4', 'residual', [56,56,128], [7,7,1024], 'DW 7×7 (3-3-27-3)', 'High-capacity modern CNN.', { skipFrom: 'l_0' }],
+        ['GAP + Head', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('convnext-v2', 'ConvNeXt V2', 2022, ERAS[4], '89M', '224×224×3', 'Adds Global Response Normalization (GRN) + Masked Autoencoder pretraining.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['GRN ConvNeXt', 'residual', [56,56,128], [7,7,1024], 'FCMAE + GRN', 'Boosts inter-channel competition.', { skipFrom: 'l_0' }],
+        ['Head', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('maxvit-b', 'MaxViT-B', 2022, ERAS[4], '120M', '224×224×3', 'Multi-Axis Vision Transformer combining MBConv + Block + Grid Attention.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['MBConv + Attn', 'transformer', [56,56,96], [7,7,768], 'Local + Global', 'Linear-time global interaction.'],
+        ['Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('swin-v2', 'Swin V2', 2022, ERAS[4], '88M', '256×256×3', 'Cosine attention & log-spaced relative position bias for 3B-param scaling.', [
+        ['Input', 'input', null, [256,256,3], '256×256×3', 'High-res image.'],
+        ['Cosine SW-MSA', 'transformer', [64,64,128], [8,8,1024], 'Log-Spaced RPB', 'Stable ultra-large training.'],
+        ['Head', 'output', [8,8,1024], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('mae', 'MAE (Masked Autoencoder)', 2022, ERAS[4], '304M', '224×224×3', 'Masks 75% of image patches; asymmetric ViT encoder + lightweight decoder.', [
+        ['25% Visible', 'input', null, [14,14,768], '49 Tokens', 'Drops 75% of patches.'],
+        ['ViT Encoder', 'transformer', [14,14,768], [14,14,1024], 'Heavy Enc', 'Learns rich semantics from partial views.'],
+        ['+ Mask Tokens', 'upsample', [14,14,1024], [14,14,512], 'Light Dec', 'Reconstructs missing 75% pixels.'],
+        ['Recon Out', 'output', [14,14,512], [224,224,3], 'MSE Loss', 'Self-supervised pretraining target.']
+      ]),
+      buildSimpleModel('mobilevit', 'MobileViT', 2022, ERAS[4], '5.6M', '256×256×3', 'Lightweight hybrid merging MobileNetv2 MBConv with global Transformer blocks.', [
+        ['Input', 'input', null, [256,256,3], '256×256×3', 'Mobile frame.'],
+        ['MV2 Stages', 'mbconv', [128,128,32], [32,32,64], 'Inverted Res', 'Local spatial features.'],
+        ['MobileViT Blk', 'transformer', [32,32,64], [8,8,640], 'Global Attn', 'Compact global context.'],
+        ['Softmax', 'output', [8,8,640], [1,1,1000], 'Softmax', 'Fast phone inference.']
+      ]),
+      buildSimpleModel('internimage', 'InternImage', 2023, ERAS[4], '97M', '224×224×3', 'Large-scale CNN backbone built on Deformable Convolution v3 (DCNv3).', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['DCNv3 Stages', 'conv', [56,56,112], [7,7,896], 'Deformable', 'Adaptive dynamic receptive fields.'],
+        ['Head', 'output', [7,7,896], [1,1,1000], 'Softmax', 'Top detection/seg backbone.']
+      ]),
+      buildSimpleModel('efficientvit', 'EfficientViT', 2023, ERAS[4], '24M', '224×224×3', 'ReLU linear multi-scale attention for real-time high-res vision.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Linear MSA', 'transformer', [56,56,64], [7,7,512], 'O(N) Attention', 'Eliminates expensive Softmax matrix.'],
+        ['Head', 'output', [7,7,512], [1,1,1000], 'Softmax', 'Ultra-fast GPU/edge speed.']
+      ]),
+      buildViT('dinov2', 'DINOv2 (ViT-L/14)', 24, 1024, 16, '304M', 2023, ERAS[4], 'Self-supervised visual foundation model with zero text labels.'),
+      buildSimpleModel('sam', 'SAM (Segment Anything)', 2023, ERAS[4], '636M', '1024×1024×3', 'Promptable foundation model: ViT-H image encoder + Prompt encoder + Mask decoder.', [
+        ['Image 1024', 'input', null, [1024,1024,3], '1024×1024×3', 'High-res image.'],
+        ['ViT-H Encoder', 'transformer', [64,64,1280], [64,64,256], 'Heavy Enc', 'One-time image embedding.'],
+        ['Prompt Enc', 'fc', [1,1,256], [1,1,256], 'Points/Boxes', 'Encodes user click/box prompts.'],
+        ['Mask Decoder', 'upsample', [64,64,256], [256,256,3], 'Cross-Attn', 'Real-time 3-mask output.'],
+        ['Final Mask', 'output', [256,256,3], [1024,1024,1], 'Prompted', 'Zero-shot segmentation.']
+      ]),
+      buildSimpleModel('segformer', 'SegFormer', 2023, ERAS[4], '27M', '512×512×3', 'Hierarchical MiT Transformer encoder + ultra-lightweight All-MLP decoder.', [
+        ['Input', 'input', null, [512,512,3], '512×512×3', 'Scene image.'],
+        ['MiT Encoder', 'transformer', [128,128,64], [16,16,512], '4-Scale', 'No positional encoding needed.'],
+        ['All-MLP Dec', 'upsample', [16,16,512], [128,128,256], 'Fuse Scales', 'Simple MLP merges pyramid.'],
+        ['Mask Out', 'output', [128,128,256], [512,512,19], 'Pixel Mask', 'Semantic segmentation.']
+      ]),
+      buildSimpleModel('rt-detr', 'RT-DETR', 2023, ERAS[4], '42M', '640×640×3', 'First real-time end-to-end Vision Transformer object detector (beats YOLO).', [
+        ['Input', 'input', null, [640,640,3], '640×640×3', 'Frame input.'],
+        ['Hybrid Enc', 'conv', [80,80,256], [20,20,256], 'AIFI + CCFM', 'Intra-scale attention + cross-scale fusion.'],
+        ['IoU Query Sel', 'transformer', [20,20,256], [1,1,300], '300 Queries', 'Decoder without NMS post-processing.'],
+        ['BBox + Class', 'output', [1,1,300], [1,1,80], 'End-to-End', 'Real-time detection.']
+      ]),
+      buildSimpleModel('vision-mamba', 'Vision Mamba (Vim)', 2024, ERAS[4], '26M', '224×224×3', 'Pure bidirectional State-Space Model (SSM) for vision with linear O(N) scaling.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Patch Tokens', 'transformer', [224,224,3], [14,14,384], '16×16/s16', 'Flattened patch sequence.'],
+        ['Bi-SSM Block 1', 'ssm', [14,14,384], [14,14,384], 'Fwd+Bwd Scan', 'Selective state-space scan.', { skipFrom: 'l_1' }],
+        ['Bi-SSM Block 2', 'ssm', [14,14,384], [14,14,384], 'Fwd+Bwd Scan', 'Linear memory complexity.', { skipFrom: 'l_2' }],
+        ['Bi-SSM Block 3', 'ssm', [14,14,384], [14,14,384], 'Fwd+Bwd Scan', 'Captures long-range context.', { skipFrom: 'l_3' }],
+        ['Head', 'output', [14,14,384], [1,1,1000], 'Softmax', '1,000 classes.']
+      ], 'resnet'),
+      buildSimpleModel('vmamba', 'VMamba', 2024, ERAS[4], '30M', '224×224×3', '2D Cross-Scan Module (CSM) traverses images in 4 directions with Mamba SSM.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['4-Way SS2D', 'ssm', [56,56,96], [7,7,768], '4-Dir Cross-Scan', '2D spatial awareness in O(N).'],
+        ['GAP + Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
+      ]),
+      buildSimpleModel('mambavision', 'MambaVision', 2024, ERAS[4], '50M', '224×224×3', 'Hybrid CNN + Mamba SSM + Self-Attention in late stages.', [
+        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
+        ['Conv Stages 1–2', 'conv', [56,56,128], [28,28,256], 'Fast Conv', 'Local texture extraction.'],
+        ['Mamba Stage 3', 'ssm', [28,28,256], [14,14,512], 'SSM Scan', 'Efficient long-range mixing.'],
+        ['Attn Stage 4', 'transformer', [14,14,512], [7,7,1024], 'MHSA', 'Global reasoning head.'],
+        ['Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', 'Top ImageNet throughput.']
+      ]),
+      buildSimpleModel('sam-2', 'SAM 2', 2024, ERAS[4], '224M', '1024×1024×3', 'Adds streaming memory bank for promptable image AND video segmentation.', [
+        ['Video Frame', 'input', null, [1024,1024,3], 'Frame[t]', 'Streaming video input.'],
+        ['Hiera Encoder', 'transformer', [64,64,768], [64,64,256], 'Hierarchical', 'Fast multi-scale features.'],
+        ['Memory Bank', 'ssm', [64,64,256], [64,64,256], 'Cross-Frame Attn', 'Tracks objects across time.'],
+        ['Mask Decoder', 'upsample', [64,64,256], [256,256,3], 'Prompted', 'Real-time video masks.'],
+        ['Output Mask', 'output', [256,256,3], [1024,1024,1], 'Tracked', 'Zero-shot video seg.']
+      ]),
+      buildSimpleModel('depth-anything-v2', 'Depth Anything V2', 2024, ERAS[4], '335M', '518×518×3', 'Monocular depth foundation model powered by DINOv2 + synthetic pretraining.', [
+        ['Input Image', 'input', null, [518,518,3], '518×518×3', 'Single RGB photo.'],
+        ['DINOv2 Backbone', 'transformer', [37,37,1024], [37,37,1024], 'ViT-L', 'Dense semantic depth cues.'],
+        ['DPT Decoder', 'upsample', [37,37,1024], [518,518,1], 'Multi-Scale Fuse', 'Fine-grained depth map.'],
+        ['Depth Output', 'output', [518,518,1], [518,518,1], 'Metric/Relative', 'Sharp 3D depth prediction.']
+      ]),
+      buildViT('dinov3', 'DINOv3 (2025)', 24, 1024, 16, 'Foundation', 2025, ERAS[4], 'Next-generation self-supervised visual foundation model.'),
+      buildSimpleModel('sam-3', 'SAM 3 (2025)', 2025, ERAS[4], 'Foundation', '1024×1024×3', 'Next-generation promptable multimodal segmentation foundation model.', [
+        ['Input + Prompt', 'input', null, [1024,1024,3], 'Image/Video/Text', 'Multimodal concept prompt.'],
+        ['Backbone Enc', 'transformer', [64,64,1024], [64,64,256], 'Unified ViT', 'Open-vocab visual features.'],
+        ['Memory & Fusion', 'ssm', [64,64,256], [64,64,256], 'Temporal+Concept', 'Tracks any concept across video.'],
+        ['Decoder', 'upsample', [64,64,256], [256,256,3], 'Cross-Attn', 'High-precision mask output.'],
+        ['Output Mask', 'output', [256,256,3], [1024,1024,1], 'Segmented', 'Next-gen zero-shot seg.']
+      ])
+    ];
+
+    // =========================================================================
+    // 4. APPLICATION STATE & THREE.JS SETUP
+    // =========================================================================
+    let currentModel = MODEL_LIBRARY.find(m => m.id === 'vgg-16');
+    let selectedIdx = -1;
+    let labelsVisible = true;
+    let skipsVisible = true;
+    let autoRotate = false;
+    let isPlaying = false;
+    let playTimer = null;
+
+    let scene, camera, renderer, controls, modelGroup, skipGroup, labelGroup, pulseMesh;
+    let layerMeshes = [];
+    let raycaster = new THREE.Raycaster();
+    let pointer = new THREE.Vector2();
+    let targetCamPos = null;
+    let targetControlsTarget = null;
+    let defaultCamPos = new THREE.Vector3(16, 10, 26);
+    let defaultTarget = new THREE.Vector3(0, 0, 0);
+
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xF8FAFC);
+      scene.fog = new THREE.Fog(0xF8FAFC, 70, 220);
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 400);
+      camera.position.set(16, 10, 28);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxDistance = 190;
+      controls.minDistance = 4;
+      controls.addEventListener('start', () => { targetCamPos = null; targetControlsTarget = null; });
+
+      // Clean studio lighting
+      scene.add(new THREE.AmbientLight(0xFFFFFF, 0.76));
+      const dir = new THREE.DirectionalLight(0xFFFFFF, 0.72);
+      dir.position.set(22, 34, 24);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(2048, 2048);
+      scene.add(dir);
+
+      const fill = new THREE.DirectionalLight(0xDBEAFE, 0.34);
+      fill.position.set(-22, 12, -20);
+      scene.add(fill);
+
+      const grid = new THREE.GridHelper(180, 90, 0xCBD5E1, 0xE2E8F0);
+      grid.position.y = -5.6;
+      scene.add(grid);
+
+      modelGroup = new THREE.Group();
+      skipGroup = new THREE.Group();
+      labelGroup = new THREE.Group();
+      scene.add(modelGroup, skipGroup, labelGroup);
+
+      pulseMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0x2563EB, transparent: true, opacity: 0.92 })
+      );
+      pulseMesh.visible = false;
+      scene.add(pulseMesh);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+      renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('click', onPointerClick);
+
+      buildModel3D(currentModel);
+      animate();
+    }
+
+    function disposeGroup(group) {
+      while (group.children.length > 0) {
+        const obj = group.children[0];
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (obj.material.map) obj.material.map.dispose();
+          obj.material.dispose();
+        }
+        group.remove(obj);
+      }
+    }
+
+    function getBoxDim(layer) {
+      const [h, w, c] = layer.outArr;
+      let bh = h === 1 ? 0.55 : Math.max(0.8, Math.min(7.2, Math.log2(h + 1) * 0.92));
+      let bw = w === 1 ? 0.55 : Math.max(0.8, Math.min(7.2, Math.log2(w + 1) * 0.92));
+      let bx = Math.max(0.22, Math.min(1.8, Math.log2(c + 2) * 0.16));
+      if (layer.type === 'fc' || layer.type === 'output') {
+        bh = 0.55; bw = 0.55; bx = Math.max(0.65, Math.min(2.6, Math.log2(c + 2) * 0.2));
+      }
+      if (layer.type === 'pool') bx = Math.max(0.18, bx * 0.7);
+      return { x: bx, y: bh, z: bw };
+    }
+
+    function createLabelSprite(title, dimText, accent) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 480; canvas.height = 136;
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 452, 108, 22);
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#0F172A';
+      ctx.font = '700 30px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(title, 240, 58);
+
+      ctx.fillStyle = '#2563EB';
+      ctx.font = '600 25px "JetBrains Mono", monospace';
+      ctx.fillText(dimText, 240, 98);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sprite.scale.set(2.8, 0.8, 1);
+      return sprite;
+    }
+
+    // =========================================================================
+    // 5. BUILD 3D UNROLLED MODEL
+    // =========================================================================
+    function buildModel3D(model) {
+      disposeGroup(modelGroup);
+      disposeGroup(skipGroup);
+      disposeGroup(labelGroup);
+      layerMeshes = [];
+      selectedIdx = -1;
+      pulseMesh.visible = false;
+
+      const layers = model.layers;
+      const isUNet = model.layout === 'unet';
+      const meshById = {};
+      const positions = [];
+
+      // Tighter spacing for very deep unrolled models (ResNet-152, DenseNet-201, ViT-Huge)
+      const isVeryDeep = layers.length > 35;
+      const baseGap = isVeryDeep ? 0.36 : 0.62;
+
+      if (isUNet) {
+        layers.forEach(l => positions.push(new THREE.Vector3((l.uPos?.[0] || 0) * 1.25, (l.uPos?.[1] || 0) * 1.15, 0)));
+      } else {
+        let cursorX = 0, lastGroup = null, groupX = 0;
+        layers.forEach((l, i) => {
+          const d = getBoxDim(l);
+          if (l.group) {
+            if (l.group !== lastGroup) { cursorX += d.x * 0.5 + 1.4; groupX = cursorX; lastGroup = l.group; }
+            positions.push(new THREE.Vector3(groupX, 0, l.zOff || 0));
+          } else {
+            if (lastGroup) { cursorX = groupX + 1.6; lastGroup = null; }
+            cursorX += (i === 0 ? 0 : d.x * 0.5 + (l.type === 'pool' ? baseGap * 0.78 : baseGap));
+            positions.push(new THREE.Vector3(cursorX, 0, 0));
+            cursorX += d.x * 0.5;
+          }
+        });
+        const minX = Math.min(...positions.map(p => p.x));
+        const maxX = Math.max(...positions.map(p => p.x));
+        const midX = (minX + maxX) / 2;
+        positions.forEach(p => { p.x -= midX; });
+      }
+
+      // Limit sprite clutter on huge networks while keeping all 3D plates visible
+      const labelStep = layers.length > 60 ? 5 : (layers.length > 28 ? 3 : (layers.length > 18 ? 2 : 1));
+
+      layers.forEach((l, idx) => {
+        const meta = TYPE_META[l.type] || TYPE_META.conv;
+        const d = getBoxDim(l);
+        const pos = positions[idx];
+
+        const geo = new THREE.BoxGeometry(d.x, d.y, d.z);
+        const mat = new THREE.MeshStandardMaterial({
+          color: meta.hex, roughness: 0.34, metalness: 0.08,
+          transparent: true, opacity: l.type === 'input' ? 0.94 : 0.87
+        });
+        if (l.type === 'input') {
+          const inpCanvas = document.createElement('canvas');
+          inpCanvas.width = 256; inpCanvas.height = 256;
+          const ictx = inpCanvas.getContext('2d');
+          const grad = ictx.createLinearGradient(0, 0, 256, 256);
+          grad.addColorStop(0, '#0EA5E9'); grad.addColorStop(0.5, '#6366F1'); grad.addColorStop(1, '#F59E0B');
+          ictx.fillStyle = grad; ictx.fillRect(0, 0, 256, 256);
+          ictx.fillStyle = 'rgba(255,255,255,0.92)';
+          ictx.beginPath(); ictx.arc(92, 96, 46, 0, Math.PI * 2); ictx.fill();
+          ictx.fillStyle = '#0F172A';
+          ictx.beginPath(); ictx.arc(82, 88, 7, 0, Math.PI * 2); ictx.arc(106, 88, 7, 0, Math.PI * 2); ictx.fill();
+          ictx.fillStyle = '#F97316';
+          ictx.beginPath(); ictx.moveTo(150, 175); ictx.lineTo(192, 92); ictx.lineTo(232, 175); ictx.closePath(); ictx.fill();
+          ictx.fillStyle = 'rgba(15,23,42,0.75)';
+          ictx.fillRect(0, 212, 256, 44);
+          ictx.fillStyle = '#FFFFFF';
+          ictx.font = 'bold 20px Inter, sans-serif';
+          ictx.textAlign = 'center';
+          ictx.fillText('INPUT IMAGE', 128, 241);
+          mat.map = new THREE.CanvasTexture(inpCanvas);
+          mat.color.setHex(0xFFFFFF);
+        }
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.copy(pos);
+        mesh.castShadow = true;
+        mesh.userData = { index: idx, layer: l, baseColor: meta.hex, baseOpacity: mat.opacity };
+
+        const edges = new THREE.EdgesGeometry(geo);
+        mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x0F172A, transparent: true, opacity: 0.22 })));
+
+        modelGroup.add(mesh);
+        layerMeshes.push(mesh);
+        meshById[l.id] = mesh;
+
+        // Straight connector rod
+        if (!isUNet && idx > 0 && !l.group && !layers[idx - 1].group) {
+          const tube = new THREE.Mesh(
+            new THREE.TubeGeometry(new THREE.LineCurve3(positions[idx - 1], pos), 2, 0.028, 6, false),
+            new THREE.MeshBasicMaterial({ color: 0x94A3B8, transparent: true, opacity: 0.45 })
+          );
+          modelGroup.add(tube);
+        }
+
+        // Crisp floating dimension label sprites
+        if (isUNet || idx === 0 || idx === layers.length - 1 || idx % labelStep === 0) {
+          const sprite = createLabelSprite(l.name, l.outShape, meta.css);
+          sprite.position.set(pos.x, pos.y + d.y * 0.5 + 0.72, pos.z);
+          sprite.visible = labelsVisible;
+          labelGroup.add(sprite);
+        }
+      });
+
+      // Curved skip, dense, and U-Net bridge arcs
+      layers.forEach(l => {
+        const dst = meshById[l.id];
+        if (!dst) return;
+        const targets = [];
+        if (l.skipFrom && meshById[l.skipFrom]) targets.push({ src: meshById[l.skipFrom], color: 0x6366F1, arc: 2.2 });
+        if (l.bridgeFrom && meshById[l.bridgeFrom]) targets.push({ src: meshById[l.bridgeFrom], color: 0x0EA5E9, arc: 0.2 });
+        if (Array.isArray(l.denseFrom)) {
+          l.denseFrom.forEach(id => {
+            if (meshById[id]) targets.push({ src: meshById[id], color: 0x14B8A6, arc: 1.8 });
+          });
+        }
+        targets.forEach(({ src, color, arc }) => {
+          const p0 = src.position.clone();
+          const p2 = dst.position.clone();
+          const mid = p0.clone().lerp(p2, 0.5);
+          mid.y += Math.max(arc, Math.abs(p2.x - p0.x) * 0.14);
+          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+          const tube = new THREE.Mesh(
+            new THREE.TubeGeometry(curve, 20, 0.045, 6, false),
+            new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.65 })
+          );
+          skipGroup.add(tube);
+        });
+      });
+      skipGroup.visible = skipsVisible;
+
+      // Update UI counters & scrubber
+      const badge = document.getElementById('layer-count-badge');
+      if (badge) badge.textContent = `${layers.length} Individual Layers Rendered`;
+      const scrubber = document.getElementById('step-scrubber');
+      scrubber.max = Math.max(0, layers.length - 1);
+      scrubber.value = 0;
+      document.getElementById('step-counter').textContent = `0/${layers.length}`;
+
+      renderModelList();
+      renderOverview();
+      zoomToFit();
+    }
+
+    function zoomToFit() {
+      if (!layerMeshes.length) return;
+      const box = new THREE.Box3().setFromObject(modelGroup);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 10);
+      const dist = Math.min(140, Math.max(18, maxDim * 1.15));
+      defaultTarget.copy(center);
+      defaultCamPos.set(center.x + dist * 0.28, center.y + dist * 0.36, center.z + dist * 0.92);
+      targetControlsTarget = defaultTarget.clone();
+      targetCamPos = defaultCamPos.clone();
+    }
+
+    function renderFilterGrid(layer) {
+      const filters = Math.min(16, Math.max(1, layer.outArr[2] || 1));
+      const tiles = [];
+      const palettes = ['#2563EB','#0EA5E9','#6366F1','#14B8A6','#F59E0B','#F43F5E','#8B5CF6','#10B981'];
+      for (let i = 0; i < filters; i++) {
+        const c = palettes[i % palettes.length];
+        tiles.push(`<div class="h-6 rounded border border-slate-200/80 relative overflow-hidden" style="background:linear-gradient(${(i*37)%360}deg, ${c}33, ${c}cc)"></div>`);
+      }
+      const extra = (layer.outArr[2] || 1) > 16 ? `<span class="text-[9.5px] font-mono-code font-semibold text-slate-500">+${layer.outArr[2] - 16} more</span>` : '';
+      return `
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[9.5px] uppercase font-bold text-slate-500">Visual Filters / Feature Maps</span>
+            <span class="text-[10px] font-mono-code font-bold text-blue-700">${layer.outArr[2]} channels</span>
+          </div>
+          <div class="grid grid-cols-8 gap-1">${tiles.join('')}</div>
+          ${extra ? `<div class="mt-1 text-right">${extra}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function setInspectorOpen(open) {
+      const panel = document.getElementById('right-inspector');
+      const pill = document.getElementById('reopen-inspector-btn');
+      if (open) {
+        panel.classList.remove('collapsed');
+        pill.classList.add('hidden');
+      } else {
+        panel.classList.add('collapsed');
+        pill.classList.remove('hidden');
+      }
+    }
+
+    function selectLayer(idx, focus = true) {
+      if (idx < 0 || idx >= layerMeshes.length) { clearSelection(); return; }
+      setInspectorOpen(true);
+      selectedIdx = idx;
+      layerMeshes.forEach((m, i) => {
+        if (i === idx) {
+          m.material.emissive.setHex(m.userData.baseColor);
+          m.material.emissiveIntensity = 0.45;
+          m.material.opacity = 1;
+          m.scale.set(1.07, 1.07, 1.07);
+        } else {
+          m.material.emissive.setHex(0);
+          m.material.emissiveIntensity = 0;
+          m.material.opacity = 0.38;
+          m.scale.set(1, 1, 1);
+        }
+      });
+      const active = layerMeshes[idx];
+      pulseMesh.visible = true;
+      pulseMesh.position.set(active.position.x, active.position.y + active.geometry.parameters.height * 0.5 + 0.42, active.position.z);
+      if (focus) {
+        targetControlsTarget = active.position.clone();
+        targetCamPos = new THREE.Vector3(active.position.x + 5.2, active.position.y + 4.2, active.position.z + 10.5);
+      }
+      document.getElementById('step-scrubber').value = idx;
+      document.getElementById('step-counter').textContent = `${idx + 1}/${layerMeshes.length}`;
+      renderLayerInspector(currentModel.layers[idx]);
+    }
+
+    function clearSelection() {
+      selectedIdx = -1;
+      pulseMesh.visible = false;
+      layerMeshes.forEach(m => {
+        m.material.emissive.setHex(0);
+        m.material.emissiveIntensity = 0;
+        m.material.opacity = m.userData.baseOpacity;
+        m.scale.set(1, 1, 1);
+      });
+      document.getElementById('step-counter').textContent = `0/${layerMeshes.length}`;
+      renderOverview();
+    }
+
+    function onPointerMove(e) {
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(layerMeshes, false);
+      const tt = document.getElementById('hover-tooltip');
+      if (hits.length > 0) {
+        const l = hits[0].object.userData.layer;
+        document.getElementById('tt-name').textContent = l.name;
+        document.getElementById('tt-idx').textContent = `${l.index}/${l.total}`;
+        document.getElementById('tt-shape').textContent = `${l.inShape}  →  ${l.outShape}`;
+        document.getElementById('tt-prev').textContent = l.prevTransformation;
+        document.getElementById('tt-curr').textContent = l.currentTransformation;
+        document.getElementById('tt-next').textContent = l.nextTransformation;
+        tt.style.left = `${Math.min(window.innerWidth - 170, Math.max(170, e.clientX))}px`;
+        tt.style.top = `${Math.max(160, e.clientY)}px`;
+        tt.classList.remove('hidden');
+        renderer.domElement.style.cursor = 'pointer';
+      } else {
+        tt.classList.add('hidden');
+        renderer.domElement.style.cursor = 'grab';
+      }
+    }
+
+    function onPointerClick(e) {
+      if (e.target.closest('header, aside, footer')) return;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(layerMeshes, false);
+      if (hits.length > 0) { stopPlayback(); selectLayer(hits[0].object.userData.index, true); }
+    }
+
+    function renderOverview() {
+      const m = currentModel;
+      const b = document.getElementById('inspector-badge');
+      b.textContent = `Overview · ${m.year}`;
+      b.style.cssText = 'background:#EFF6FF;color:#1D4ED8;';
+      document.getElementById('inspector-step-tag').textContent = `${m.layers.length} Unrolled Plates`;
+      document.getElementById('inspector-back-btn').classList.add('hidden');
+      document.getElementById('inspector-body').innerHTML = `
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900 leading-tight">${m.name}</h2>
+          <p class="text-[11px] font-medium text-blue-600 mt-0.5">${m.era}</p>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-center">
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Year</div><div class="text-xs font-mono-code font-bold text-slate-800">${m.year}</div></div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Params</div><div class="text-xs font-mono-code font-bold text-slate-800">${m.params}</div></div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Plates</div><div class="text-xs font-mono-code font-bold text-blue-700">${m.layers.length}</div></div>
+        </div>
+        <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1">Architecture Summary</div>
+          <p class="text-xs leading-relaxed text-slate-700">${m.summary}</p>
+        </div>
+        <div class="bg-white border border-slate-200/80 rounded-xl p-3 text-[11px] text-slate-600 leading-relaxed">
+          Hover over <b>any individual 3D plate</b> to inspect its <b>From → Here → Next</b> transformation live, or press <b>Walkthrough</b> to animate a forward signal across all <b>${m.layers.length}</b> layers.
+        </div>
+      `;
+    }
+
+    function renderLayerInspector(l) {
+      const meta = TYPE_META[l.type] || TYPE_META.conv;
+      const b = document.getElementById('inspector-badge');
+      b.textContent = meta.label;
+      b.style.cssText = `background:${meta.bg};color:${meta.text};`;
+      document.getElementById('inspector-step-tag').textContent = `Layer ${l.index}/${l.total}`;
+      document.getElementById('inspector-back-btn').classList.remove('hidden');
+      const mathFormula = l.type === 'conv'
+        ? 'O = ⌊(W − K + 2P)/S⌋ + 1 · ReLU(x) = max(0, x)'
+        : (l.type === 'pool' ? 'O = ⌊(W − K)/S⌋ + 1 (Spatial Downsample)'
+        : (l.type === 'residual' ? 'y = F(x, {Wᵢ}) + x'
+        : (l.type === 'transformer' ? 'Attn(Q,K,V) = softmax(QKᵀ/√dₖ)V'
+        : 'y = σ(Wx + b)')));
+      document.getElementById('inspector-body').innerHTML = `
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">${l.name}</h2>
+          <p class="text-[11px] font-medium text-slate-500">${currentModel.name} (${currentModel.year})</p>
+        </div>
+        <div class="bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between gap-2">
+          <div><div class="text-[9px] uppercase text-slate-400">Input Shape</div><div class="text-xs font-mono-code">${l.inShape}</div></div>
+          <span class="text-blue-400 font-bold">→</span>
+          <div class="text-right"><div class="text-[9px] uppercase text-slate-400">Output Shape</div><div class="text-xs font-mono-code font-bold text-amber-300">${l.outShape}</div></div>
+        </div>
+        ${renderFilterGrid(l)}
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+          <div class="text-[9.5px] uppercase font-bold text-slate-400">Operation / Math Formula</div>
+          <div class="text-xs font-mono-code font-semibold text-slate-800 mt-0.5">${l.params}</div>
+          <div class="text-[10.5px] font-mono-code text-blue-700 mt-1 pt-1 border-t border-slate-200/70">${mathFormula}</div>
+        </div>
+        <div class="space-y-2 text-xs leading-relaxed">
+          <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5">
+            <div class="text-[9.5px] uppercase font-bold text-slate-500 mb-0.5">1. Coming From Previous Layer</div>
+            <div class="text-slate-700">${l.prevTransformation}</div>
+          </div>
+          <div class="bg-blue-50/70 border border-blue-200/70 rounded-xl p-2.5">
+            <div class="text-[9.5px] uppercase font-bold text-blue-700 mb-0.5">2. Simple Intuition (Happening Here)</div>
+            <div class="text-slate-800 font-medium">${l.currentTransformation}</div>
+          </div>
+          <div class="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5">
+            <div class="text-[9.5px] uppercase font-bold text-emerald-700 mb-0.5">3. Going To Next Layer</div>
+            <div class="text-slate-700">${l.nextTransformation}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. SIDEBAR RENDER & PLAYBACK
+    // =========================================================================
+    function populateEras() {
+      const sel = document.getElementById('era-filter');
+      ERAS.forEach(e => {
+        const o = document.createElement('option');
+        o.value = e; o.textContent = e;
+        sel.appendChild(o);
+      });
+    }
+
+    function renderModelList() {
+      const container = document.getElementById('model-list-container');
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const era = document.getElementById('era-filter').value;
+      container.innerHTML = '';
+
+      const filtered = MODEL_LIBRARY.filter(m =>
+        (era === 'ALL' || m.era === era) &&
+        (!q || m.name.toLowerCase().includes(q) || m.era.toLowerCase().includes(q) || String(m.year).includes(q))
+      );
+
+      document.getElementById('model-count-label').textContent = `${filtered.length} of ${MODEL_LIBRARY.length} Models (1943–2026)`;
+
+      ERAS.forEach(eName => {
+        const items = filtered.filter(m => m.era === eName);
+        if (!items.length) return;
+        const sec = document.createElement('div');
+        sec.innerHTML = `<div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2 mb-1">${eName}</div>`;
+        const list = document.createElement('div');
+        list.className = 'space-y-0.5';
+        items.forEach(m => {
+          const btn = document.createElement('button');
+          btn.className = `w-full text-left px-2.5 py-1.5 rounded-xl border border-transparent hover:bg-slate-50 transition flex items-center justify-between gap-2 ${currentModel.id === m.id ? 'model-item-active' : 'text-slate-800'}`;
+          btn.innerHTML = `
+            <div class="min-w-0">
+              <div class="text-[11.5px] font-bold truncate">${m.name}</div>
+              <div class="text-[9.5px] text-slate-400 font-mono-code">${m.layers.length} plates · ${m.input}</div>
+            </div>
+            <span class="text-[10px] font-mono-code font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">${m.year}</span>
+          `;
+          btn.onclick = () => { stopPlayback(); currentModel = m; buildModel3D(m); };
+          list.appendChild(btn);
+        });
+        sec.appendChild(list);
+        container.appendChild(sec);
+      });
+    }
+
+    function startPlayback() {
+      isPlaying = true;
+      document.getElementById('play-icon').classList.add('hidden');
+      document.getElementById('pause-icon').classList.remove('hidden');
+      document.getElementById('play-text').textContent = 'Pause';
+      const next = (selectedIdx + 1 >= layerMeshes.length) ? 0 : selectedIdx + 1;
+      selectLayer(next, true);
+      const speed = parseInt(document.getElementById('speed-slider').value, 10) || 950;
+      playTimer = setInterval(() => {
+        if (selectedIdx + 1 >= layerMeshes.length) { stopPlayback(); return; }
+        selectLayer(selectedIdx + 1, true);
+      }, speed);
+    }
+
+    function stopPlayback() {
+      isPlaying = false;
+      if (playTimer) clearInterval(playTimer);
+      playTimer = null;
+      document.getElementById('play-icon').classList.remove('hidden');
+      document.getElementById('pause-icon').classList.add('hidden');
+      document.getElementById('play-text').textContent = 'Walkthrough';
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = performance.now() * 0.004;
+      if (targetCamPos && targetControlsTarget) {
+        camera.position.lerp(targetCamPos, 0.07);
+        controls.target.lerp(targetControlsTarget, 0.07);
+        if (camera.position.distanceTo(targetCamPos) < 0.08) { targetCamPos = null; targetControlsTarget = null; }
+      }
+      if (pulseMesh.visible) pulseMesh.scale.setScalar(0.86 + Math.sin(t * 2.4) * 0.16);
+      controls.autoRotate = autoRotate;
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      populateEras();
+      initScene();
+      document.getElementById('search-input').addEventListener('input', renderModelList);
+      document.getElementById('era-filter').addEventListener('change', renderModelList);
+      document.getElementById('toggle-sidebar-btn').addEventListener('click', () => document.getElementById('left-sidebar').classList.toggle('collapsed'));
+      document.getElementById('toggle-sprites-btn').addEventListener('click', e => {
+        labelsVisible = !labelsVisible;
+        labelGroup.children.forEach(s => s.visible = labelsVisible);
+        e.currentTarget.classList.toggle('opacity-50', !labelsVisible);
+      });
+      document.getElementById('toggle-skips-btn').addEventListener('click', e => {
+        skipsVisible = !skipsVisible;
+        skipGroup.visible = skipsVisible;
+        e.currentTarget.classList.toggle('opacity-50', !skipsVisible);
+      });
+      document.getElementById('toggle-autorotate-btn').addEventListener('click', e => {
+        autoRotate = !autoRotate;
+        e.currentTarget.classList.toggle('bg-blue-50', autoRotate);
+        e.currentTarget.classList.toggle('text-blue-700', autoRotate);
+      });
+      document.getElementById('zoom-fit-btn').addEventListener('click', zoomToFit);
+      document.getElementById('reset-cam-btn').addEventListener('click', () => { stopPlayback(); clearSelection(); zoomToFit(); });
+      document.getElementById('play-btn').addEventListener('click', () => isPlaying ? stopPlayback() : startPlayback());
+      document.getElementById('prev-btn').addEventListener('click', () => { stopPlayback(); selectLayer(Math.max(0, selectedIdx - 1), true); });
+      document.getElementById('next-btn').addEventListener('click', () => { stopPlayback(); selectLayer(Math.min(layerMeshes.length - 1, selectedIdx + 1), true); });
+      document.getElementById('step-scrubber').addEventListener('input', e => { stopPlayback(); selectLayer(parseInt(e.target.value, 10), true); });
+      document.getElementById('speed-slider').addEventListener('change', () => { if (isPlaying) { stopPlayback(); startPlayback(); } });
+      document.getElementById('inspector-back-btn').addEventListener('click', () => { stopPlayback(); clearSelection(); });
+      document.getElementById('inspector-close-btn').addEventListener('click', () => setInspectorOpen(false));
+      document.getElementById('reopen-inspector-btn').addEventListener('click', () => setInspectorOpen(true));
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') setInspectorOpen(false);
+      });
+    });
+  </script>
+</body>
+</html>
