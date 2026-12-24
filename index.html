@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NeuralArch 3D — Published by Himanshu Rajak · Contributor &amp; Creator</title>
+  <title>NeuralArch 3D Live — Interactive Forward-Pass Visualizer</title>
 
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -31,22 +31,19 @@
     }
     .font-mono-code { font-family: 'JetBrains Mono', monospace; }
 
-    /* Scientific-editorial frosted panels */
     .glass-panel {
-      background: rgba(255, 255, 255, 0.90);
+      background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(15, 23, 42, 0.09);
       box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.09), 0 2px 8px -2px rgba(15, 23, 42, 0.04);
     }
 
-    /* Subtle scrollbars */
     .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
     .custom-scroll::-webkit-scrollbar-track { background: transparent; }
     .custom-scroll::-webkit-scrollbar-thumb { background: rgba(15, 23, 42, 0.16); border-radius: 9999px; }
     .custom-scroll::-webkit-scrollbar-thumb:hover { background: rgba(15, 23, 42, 0.3); }
 
-    /* Fullscreen WebGL canvas */
     #canvas-container {
       position: fixed;
       inset: 0;
@@ -63,7 +60,6 @@
     }
     #canvas-container canvas:active { cursor: grabbing; }
 
-    /* Range scrubber */
     input[type="range"].scrubber {
       -webkit-appearance: none;
       appearance: none;
@@ -84,7 +80,6 @@
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
     }
 
-    /* Collapsible sidebar */
     #left-sidebar {
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
     }
@@ -94,7 +89,6 @@
       pointer-events: none;
     }
 
-    /* Collapsible right inspector */
     #right-inspector {
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
     }
@@ -104,27 +98,36 @@
       pointer-events: none;
     }
 
-    /* Hover tooltip */
     #hover-tooltip {
       position: fixed;
       z-index: 60;
       pointer-events: none;
-      max-width: 310px;
-      transform: translate(-50%, -112%);
+      max-width: 320px;
+      transform: translate(-50%, -108%);
       transition: opacity 0.08s ease;
     }
 
-    /* Active model item */
     .model-item-active {
       background: #EFF6FF !important;
       border-color: #93C5FD !important;
       color: #1D4ED8 !important;
     }
 
+    .pixelated {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .sample-btn-active {
+      border-color: #2563EB !important;
+      background: #EFF6FF !important;
+      color: #1D4ED8 !important;
+    }
+
     @media (max-width: 1024px) {
       #right-inspector {
         width: calc(100vw - 24px) !important;
-        max-height: 36vh;
+        max-height: 38vh;
         top: auto !important;
         bottom: 98px !important;
         right: 12px !important;
@@ -134,21 +137,268 @@
         bottom: 98px !important;
       }
     }
-  </style>
+
+    /* Live Cell-Level Math & Animated Transformation Lab */
+    #math-lab-panel {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+    #math-lab-panel.hidden-lab {
+      transform: translateY(20px) scale(0.98);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .matrix-grid {
+      display: grid;
+      gap: 3px;
+      user-select: none;
+      position: relative;
+    }
+    .m-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      border-radius: 5px;
+      aspect-ratio: 1 / 1;
+      cursor: pointer;
+      border: 1.5px solid rgba(15, 23, 42, 0.08);
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+      position: relative;
+    }
+    .m-cell:hover {
+      transform: scale(1.1);
+      z-index: 5;
+    }
+    .m-cell.dimmed {
+      opacity: 0.42;
+    }
+    .m-cell.in-window {
+      border-color: #2563EB !important;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
+      z-index: 4;
+      opacity: 1 !important;
+    }
+    .m-cell.in-winner {
+      border-color: #10B981 !important;
+      box-shadow: 0 0 0 2.5px rgba(16, 185, 129, 0.85), 0 0 12px rgba(16, 185, 129, 0.55);
+      transform: scale(1.12);
+      z-index: 7;
+      opacity: 1 !important;
+    }
+    .m-cell.in-center {
+      border-color: #F59E0B !important;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.85);
+      z-index: 6;
+      opacity: 1 !important;
+    }
+    .m-cell.out-active {
+      border-color: #F59E0B !important;
+      box-shadow: 0 0 0 2.5px rgba(245, 158, 11, 0.85), 0 0 14px rgba(245, 158, 11, 0.55);
+      transform: scale(1.1);
+      z-index: 7;
+      animation: outPulse 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes outPulse {
+      0% { transform: scale(0.88); box-shadow: 0 0 0 0 rgba(245,158,11,0.9); }
+      55% { transform: scale(1.16); box-shadow: 0 0 0 6px rgba(245,158,11,0.2); }
+      100% { transform: scale(1.1); }
+    }
+    .k-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 6px;
+      padding: 6px 2px;
+      border: 1.5px solid rgba(15, 23, 42, 0.12);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .k-cell.k-winner {
+      border-color: #10B981 !important;
+      background: #D1FAE5 !important;
+      color: #065F46 !important;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.45);
+      transform: scale(1.06);
+    }
+    #ml-flight-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 90;
+    }
+    .flying-token {
+      position: fixed;
+      padding: 3px 7px;
+      border-radius: 9999px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, #10B981, #059669);
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.55);
+      transform: translate(-50%, -50%);
+      transition: left 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  top 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.52s ease;
+      white-space: nowrap;
+      border: 2px solid #FFFFFF;
+    }
+    .flying-token.conv-token {
+      background: linear-gradient(135deg, #2563EB, #4F46E5);
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.55);
+    }
+  
+    /* Side-by-Side Split Layout (3D Left | Matrix Right) */
+    body.split-view #canvas-container {
+      width: 50vw !important;
+      right: 50vw !important;
+    }
+    body.split-view #right-inspector {
+      display: none !important;
+    }
+    body.split-view #reopen-inspector-btn {
+      display: none !important;
+    }
+    #math-lab-panel.dock-side {
+      left: auto !important;
+      right: 10px !important;
+      transform: none !important;
+      top: 68px !important;
+      bottom: 90px !important;
+      width: calc(50vw - 18px) !important;
+      max-height: none !important;
+    }
+    #math-lab-panel.dock-side.hidden-lab {
+      transform: translateX(24px) !important;
+    }
+    #math-lab-panel.dock-side #ml-single-view {
+      grid-template-columns: 1fr !important;
+    }
+
+    /* All Layers Horizontal Pipeline */
+    .pipeline-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 2px 10px 2px;
+      align-items: stretch;
+    }
+    .pipe-card {
+      min-width: 174px;
+      max-width: 174px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .pipe-card:hover {
+      border-color: #3b82f6;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px -6px rgba(37, 99, 235, 0.25);
+    }
+    .pipe-card.pipe-active {
+      border-color: #f59e0b;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45);
+      background: #fffbeb;
+    }
+    .pipe-grid {
+      display: grid;
+      gap: 2px;
+    }
+    .pipe-cell {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 8px;
+      font-weight: 700;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+    }
+    .pipe-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+      font-weight: 900;
+      font-size: 14px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+  
+    /* Multi-Channel Slices Strip (e.g., R, G, B for HxWx3 or Feature Maps for Conv) */
+    .ch-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 6px 14px 8px 14px;
+      background: #f1f5f9;
+      border-bottom: 1px solid #cbd5e1;
+      align-items: center;
+    }
+    .ch-card {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 8px 4px 4px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .ch-card:hover {
+      border-color: #2563eb;
+    }
+    .ch-card.ch-active {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+    }
+    .ch-card canvas {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      image-rendering: pixelated;
+      border: 1px solid rgba(15,23,42,0.12);
+    }
+    .m-cell.dense-font {
+      font-size: 7.5px !important;
+      border-radius: 3px !important;
+    }
+</style>
 </head>
 <body>
 
   <!-- 3D WebGL Viewport -->
   <div id="canvas-container"></div>
 
-  <!-- Rich Mouse Hover Tooltip (Before -> Here -> Next) -->
+  <!-- Rich Mouse Hover Tooltip (with live activation thumbnail) -->
   <div id="hover-tooltip" class="hidden glass-panel rounded-xl p-2.5 text-[11px] text-slate-900 border border-slate-200/90">
-    <div class="flex items-center justify-between gap-2 mb-1">
-      <span id="tt-name" class="font-bold text-slate-900 truncate"></span>
-      <span id="tt-idx" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0"></span>
+    <div class="flex items-start gap-2.5">
+      <canvas id="tt-canvas" width="56" height="56" class="w-14 h-14 rounded-lg border border-slate-200 shrink-0 bg-slate-900 pixelated"></canvas>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2 mb-0.5">
+          <span id="tt-name" class="font-bold text-slate-900 truncate"></span>
+          <span id="tt-idx" class="font-mono-code text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0"></span>
+        </div>
+        <div id="tt-shape" class="font-mono-code text-[10px] font-semibold text-blue-600 mb-1"></div>
+        <div id="tt-stats" class="font-mono-code text-[9.5px] text-slate-500"></div>
+      </div>
     </div>
-    <div id="tt-shape" class="font-mono-code text-[10.5px] font-semibold text-blue-600 mb-1.5"></div>
-    <div class="space-y-1 text-[10.5px] leading-snug text-slate-600 border-t border-slate-100 pt-1.5">
+    <div class="space-y-1 text-[10.5px] leading-snug text-slate-600 border-t border-slate-100 pt-1.5 mt-1.5">
       <div><span class="font-bold text-slate-700">From:</span> <span id="tt-prev"></span></div>
       <div><span class="font-bold text-blue-700">Here:</span> <span id="tt-curr"></span></div>
       <div><span class="font-bold text-emerald-700">Next:</span> <span id="tt-next"></span></div>
@@ -157,7 +407,6 @@
 
   <!-- TOP HEADER BAR -->
   <header class="fixed top-3 left-3 right-3 z-30 glass-panel rounded-2xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-    <!-- Brand -->
     <div class="flex items-center gap-2.5">
       <button id="toggle-sidebar-btn" title="Toggle Timeline Library" class="p-2 rounded-xl hover:bg-slate-100 text-slate-700 border border-slate-200/80 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -171,23 +420,22 @@
           </svg>
         </div>
         <div class="leading-tight">
-          <h1 class="text-sm font-extrabold tracking-tight text-slate-900">NeuralArch 3D</h1>
-          <p class="text-[10px] font-semibold text-blue-700 hidden sm:block">Published by Himanshu Rajak · Contributor &amp; Creator</p>
+          <h1 class="text-sm font-extrabold tracking-tight text-slate-900">NeuralArch 3D <span class="text-blue-600">Live</span></h1>
+          <p class="text-[10px] font-semibold text-slate-500 hidden sm:block">Published by Himanshu Rajak · Real-Time Tensor Flow</p>
         </div>
       </div>
-      <!-- Rendered layer count badge -->
       <span id="layer-count-badge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 border border-blue-200/80 text-[10.5px] font-mono-code font-semibold text-blue-700">
-        0 Individual Layers Rendered
+        0 Layers Live
       </span>
     </div>
 
     <!-- Search & Era Filter -->
-    <div class="flex items-center gap-2 flex-1 max-w-lg min-w-[190px]">
+    <div class="flex items-center gap-2 flex-1 max-w-md min-w-[180px]">
       <div class="relative flex-1">
         <svg class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/>
         </svg>
-        <input id="search-input" type="text" placeholder="Search 100+ models (e.g. ResNet-152, ViT-Huge, U-Net, SAM 3)..."
+        <input id="search-input" type="text" placeholder="Search models (ResNet-152, ViT, U-Net, SAM 3)..."
                class="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/25 focus:border-blue-500 transition placeholder:text-slate-400" />
       </div>
       <select id="era-filter" class="hidden xl:block text-xs font-medium bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/25 text-slate-700">
@@ -197,27 +445,60 @@
 
     <!-- Toggles & Camera Actions -->
     <div class="flex items-center gap-1.5">
+      <button id="toggle-mathlab-btn" class="px-2.5 py-1.5 text-[11px] font-bold rounded-xl bg-amber-50 border border-amber-300 text-amber-800 hover:bg-amber-100 transition">Cell Math Lab</button>
+      <button id="toggle-textures-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 transition">Live Maps</button>
       <button id="toggle-sprites-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition">Labels</button>
       <button id="toggle-skips-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition">Skips</button>
-      <button id="toggle-autorotate-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Auto-Rotate</button>
-      <button id="zoom-fit-btn" title="Zoom to Fit Entire Unrolled Network" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Fit View</button>
+      <button id="toggle-autorotate-btn" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Rotate</button>
+      <button id="zoom-fit-btn" title="Zoom to Fit Entire Unrolled Network" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 transition">Fit</button>
       <button id="reset-cam-btn" title="Reset Camera & Selection" class="px-2.5 py-1.5 text-[11px] font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition">Reset</button>
     </div>
   </header>
 
-  <!-- LEFT SIDEBAR: CHRONOLOGICAL TIMELINE -->
-  <aside id="left-sidebar" class="fixed top-[68px] left-3 bottom-[92px] w-[285px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
-    <div class="px-3.5 py-2.5 border-b border-slate-200/80 flex items-center justify-between bg-white/60">
+  <!-- LEFT SIDEBAR: LIVE INPUT SOURCE + TIMELINE -->
+  <aside id="left-sidebar" class="fixed top-[68px] left-3 bottom-[92px] w-[290px] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+    <!-- Live Image / Dummy Data Control Box -->
+    <div class="p-3 border-b border-slate-200/80 bg-gradient-to-br from-blue-50/70 via-white to-indigo-50/60">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[10.5px] font-extrabold uppercase tracking-wider text-blue-800 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          Live Input Data
+        </span>
+        <label class="cursor-pointer px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition shadow-sm">
+          Upload Image
+          <input id="image-upload-input" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+      <div class="flex items-center gap-2.5 mb-2">
+        <canvas id="input-preview-canvas" width="64" height="64" class="w-14 h-14 rounded-xl border border-slate-300 shadow-sm shrink-0 bg-slate-900"></canvas>
+        <div class="min-w-0 flex-1">
+          <div id="input-source-name" class="text-[11px] font-bold text-slate-900 truncate">Sample: Cat Face</div>
+          <div id="input-process-time" class="text-[10px] font-mono-code text-emerald-700 font-semibold">Ready</div>
+          <button id="run-live-pass-btn" class="mt-1 w-full py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold transition">
+            Re-Run Forward Pass
+          </button>
+        </div>
+      </div>
+      <div class="grid grid-cols-5 gap-1">
+        <button data-sample="cat" class="sample-btn sample-btn-active py-1 rounded-lg border border-slate-200 bg-white text-[9.5px] font-bold text-slate-700 hover:bg-slate-50 transition">Cat</button>
+        <button data-sample="digit" class="sample-btn py-1 rounded-lg border border-slate-200 bg-white text-[9.5px] font-bold text-slate-700 hover:bg-slate-50 transition">Digit 7</button>
+        <button data-sample="shapes" class="sample-btn py-1 rounded-lg border border-slate-200 bg-white text-[9.5px] font-bold text-slate-700 hover:bg-slate-50 transition">Shapes</button>
+        <button data-sample="mri" class="sample-btn py-1 rounded-lg border border-slate-200 bg-white text-[9.5px] font-bold text-slate-700 hover:bg-slate-50 transition">MRI</button>
+        <button data-sample="noise" class="sample-btn py-1 rounded-lg border border-slate-200 bg-white text-[9.5px] font-bold text-slate-700 hover:bg-slate-50 transition">Noise</button>
+      </div>
+    </div>
+
+    <div class="px-3.5 py-2 border-b border-slate-200/80 flex items-center justify-between bg-white/60">
       <div>
         <h2 class="text-[11px] font-extrabold uppercase tracking-wider text-slate-800">Timeline Library</h2>
-        <p id="model-count-label" class="text-[10.5px] text-slate-500 font-medium">Loading models...</p>
+        <p id="model-count-label" class="text-[10px] text-slate-500 font-medium">Loading models...</p>
       </div>
     </div>
     <div id="model-list-container" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-3"></div>
   </aside>
 
   <!-- RIGHT INSPECTOR PANEL -->
-  <aside id="right-inspector" class="fixed top-[68px] right-3 w-[335px] max-h-[calc(100vh-172px)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
+  <aside id="right-inspector" class="fixed top-[68px] right-3 w-[350px] max-h-[calc(100vh-172px)] z-20 glass-panel rounded-2xl flex flex-col overflow-hidden">
     <div class="px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between bg-white/60">
       <div class="flex items-center gap-2 min-w-0">
         <span id="inspector-badge" class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded-full bg-blue-100 text-blue-700 truncate">Overview</span>
@@ -239,7 +520,7 @@
     <div id="inspector-body" class="flex-1 overflow-y-auto custom-scroll p-3.5 space-y-3"></div>
   </aside>
 
-  <!-- Floating Reopen Pill (shown when right inspector is closed) -->
+  <!-- Floating Reopen Pill -->
   <button id="reopen-inspector-btn" title="Show Details" class="hidden fixed top-[68px] right-3 z-20 glass-panel rounded-full px-3.5 py-2 flex items-center gap-1.5 text-xs font-semibold text-slate-800 hover:text-blue-700 hover:bg-white border border-slate-200/90 transition">
     <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/>
@@ -249,7 +530,6 @@
 
   <!-- BOTTOM WALKTHROUGH & LEGEND BAR -->
   <footer class="fixed bottom-3 left-3 right-3 z-30 glass-panel rounded-2xl px-3.5 py-2 flex flex-col lg:flex-row items-center justify-between gap-2">
-    <!-- Controls -->
     <div class="flex items-center gap-2 w-full lg:w-auto justify-between lg:justify-start">
       <div class="flex items-center gap-1">
         <button id="prev-btn" class="p-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 transition" title="Previous Layer">
@@ -272,11 +552,10 @@
 
       <div class="flex items-center gap-1.5">
         <span class="text-[10px] font-semibold text-slate-400 hidden sm:inline">Speed</span>
-        <input id="speed-slider" type="range" min="150" max="2200" step="50" value="950" class="scrubber w-16" title="Walkthrough Speed (ms)" />
+        <input id="speed-slider" type="range" min="150" max="2200" step="50" value="850" class="scrubber w-16" title="Walkthrough Speed (ms)" />
       </div>
     </div>
 
-    <!-- Color Legend -->
     <div class="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[10px] font-semibold text-slate-600">
       <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-slate-700 inline-block"></i>Input</span>
       <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></i>Conv</span>
@@ -290,9 +569,139 @@
       <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500 inline-block"></i>FC/Linear</span>
       <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></i>Output</span>
       <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-orange-500 inline-block"></i>Recurrent</span>
-      <span class="text-[10px] font-bold text-slate-500 pl-2 border-l border-slate-200 hidden xl:inline">Published by Himanshu Rajak · Contributor &amp; Creator</span>
     </div>
   </footer>
+
+
+  <!-- LIVE CELL-LEVEL MATH & ANIMATED TRANSFORMATION LAB -->
+  <div id="ml-flight-layer"></div>
+  <section id="math-lab-panel" class="hidden-lab fixed left-1/2 -translate-x-1/2 bottom-[90px] w-[min(980px,calc(100vw-20px))] max-h-[calc(100vh-168px)] z-40 glass-panel rounded-2xl border border-slate-300/90 flex flex-col overflow-hidden">
+    <!-- Top Header -->
+    <div class="px-4 py-2.5 border-b border-slate-200/80 bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold uppercase tracking-wider shrink-0">Matrix Flow</span>
+        <div class="min-w-0">
+          <h3 id="ml-title" class="text-xs font-extrabold leading-tight truncate">Live Layer Matrix Calculation</h3>
+          <p id="ml-subtitle" class="text-[10px] text-slate-300 font-mono-code truncate">Click any cell, double-click input to edit, or switch to All Layers</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <!-- View Switcher: Single Layer vs All Layers -->
+        <div class="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-600">
+          <button id="ml-tab-single" class="px-2 py-1 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold transition">Single Layer</button>
+          <button id="ml-tab-all" class="px-2 py-1 rounded-md text-slate-200 hover:text-white text-[10px] font-bold transition">All Layers</button>
+        </div>
+        <!-- Layout Switcher: Bottom Overlay vs Side-by-Side Split -->
+        <button id="ml-dock-btn" class="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-[10px] font-bold transition" title="Toggle Side-by-Side Split View (3D Left | Matrix Right)">
+          Side-by-Side
+        </button>
+        <select id="ml-mode-select" class="text-[10px] font-mono-code bg-slate-800 text-amber-300 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none" title="Choose transformation mode to visualize">
+          <option value="layer">Layer Default</option>
+          <option value="maxpool">Max Pooling (2×2)</option>
+          <option value="avgpool">Avg Pooling (2×2)</option>
+          <option value="conv">Convolution (3×3)</option>
+        </select>
+        <select id="ml-kernel-select" class="hidden text-[10px] font-mono-code bg-slate-800 text-slate-100 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none"></select>
+        <select id="ml-speed-select" class="text-[10px] font-mono-code bg-slate-800 text-slate-200 border border-slate-600 rounded-lg px-2 py-1 focus:outline-none" title="Animation speed">
+          <option value="1200">Slow</option>
+          <option value="800" selected>Normal</option>
+          <option value="420">Fast</option>
+        </select>
+        <button id="ml-step-btn" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-[10.5px] font-bold transition">Step Cell</button>
+        <button id="ml-scan-btn" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[10.5px] font-bold transition">Play Transform</button>
+        <button id="ml-close-btn" class="w-7 h-7 rounded-full bg-slate-700/80 hover:bg-slate-600 flex items-center justify-center transition" title="Close Math Lab">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Prominent Matrix Dimension Flow Banner + CNN Formula Controls -->
+    <div id="ml-dim-banner" class="px-4 py-1.5 bg-blue-50/90 border-b border-blue-200/80 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono-code">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-bold" id="ml-real-shape">Tensor: —</span>
+        <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold" id="ml-dim-in">8 × 8</span>
+        <span class="text-blue-700 font-extrabold" id="ml-dim-op">── Conv 3×3 ──▶</span>
+        <span class="px-2 py-0.5 rounded bg-emerald-600 text-white font-bold" id="ml-dim-out">8 × 8</span>
+      </div>
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <select id="ml-grid-size" class="text-[10px] font-mono-code bg-white text-slate-800 border border-blue-300 rounded px-1.5 py-0.5" title="Sampled matrix size for cell inspection">
+          <option value="6">6×6</option>
+          <option value="8" selected>8×8</option>
+          <option value="12">12×12</option>
+        </select>
+        <select id="ml-pad-select" class="text-[10px] font-mono-code bg-white text-slate-800 border border-blue-300 rounded px-1.5 py-0.5" title="Padding (P)">
+          <option value="1" selected>P=1 (Same)</option>
+          <option value="0">P=0 (Valid)</option>
+        </select>
+        <select id="ml-stride-select" class="text-[10px] font-mono-code bg-white text-slate-800 border border-blue-300 rounded px-1.5 py-0.5" title="Stride (S)">
+          <option value="1" selected>S=1</option>
+          <option value="2">S=2</option>
+        </select>
+        <div id="ml-transform-badge" class="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[10px]">
+          Ready
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi-Channel Slices Strip (e.g., R, G, B channels for H×W×3 or Conv feature maps) -->
+    <div id="ml-channel-strip" class="ch-strip custom-scroll hidden"></div>
+
+    <!-- Main Single-Layer 3-Column Visual Workspace -->
+    <div id="ml-single-view" class="p-3.5 overflow-y-auto custom-scroll grid grid-cols-1 md:grid-cols-[1fr_270px_1fr] gap-3 items-start bg-slate-50/70">
+      <!-- INPUT MATRIX -->
+      <div class="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-700">Input Matrix</span>
+          <span id="ml-in-tag" class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">8 × 8</span>
+        </div>
+        <div id="ml-input-grid" class="matrix-grid"></div>
+        <div class="mt-2 text-[9.5px] text-slate-500 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm border-2 border-blue-600 inline-block"></i>Window</span>
+          <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm border-2 border-emerald-500 inline-block"></i>Winner (Max)</span>
+          <span class="text-slate-400">· Double-click cell to edit</span>
+        </div>
+      </div>
+
+      <!-- LIVE FORMULA, WINDOW & VALUE TRANSFORM -->
+      <div class="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span id="ml-op-label" class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-700">Transformation</span>
+          <span id="ml-coord-label" class="text-[9.5px] font-mono-code px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Out[0,0]</span>
+        </div>
+
+        <!-- Animated Transformation Summary Pill -->
+        <div id="ml-summary-pill" class="rounded-lg bg-gradient-to-r from-emerald-50 to-amber-50 border border-emerald-200 px-2.5 py-1.5 font-mono-code text-[10.5px] font-bold text-slate-800 text-center">
+          —
+        </div>
+
+        <div id="ml-kernel-box" class="grid grid-cols-3 gap-1"></div>
+        <div id="ml-calc-box" class="bg-slate-900 text-slate-100 rounded-lg p-2.5 font-mono-code text-[10px] leading-relaxed space-y-1 max-h-52 overflow-y-auto custom-scroll"></div>
+      </div>
+
+      <!-- OUTPUT MATRIX -->
+      <div class="bg-white border border-slate-200 rounded-xl p-2.5 shadow-sm">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-700">Output Matrix</span>
+          <span id="ml-out-tag" class="text-[10px] font-mono-code px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">4 × 4</span>
+        </div>
+        <div id="ml-output-grid" class="matrix-grid"></div>
+        <div class="mt-2 text-[9.5px] text-slate-500">Click any output cell to replay its exact value transform.</div>
+      </div>
+    </div>
+
+    <!-- All-Layers Live Calculation Pipeline View -->
+    <div id="ml-all-view" class="hidden p-3.5 overflow-y-auto custom-scroll bg-slate-50/70 space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+        <div class="text-slate-600 font-medium">
+          Showing live computed <span class="font-bold text-slate-900">4×4 numeric matrices</span> across every layer of <span id="ml-all-model-name" class="font-bold text-blue-700">model</span>. Click any layer card to inspect its full cell-by-cell math.
+        </div>
+        <button id="ml-all-play-btn" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold transition">
+          Animate All Layers →
+        </button>
+      </div>
+      <div id="ml-pipeline-strip" class="pipeline-strip custom-scroll"></div>
+    </div>
+  </section>
 
   <script>
     // =========================================================================
@@ -323,7 +732,6 @@
       'Era 5: Modern CNNs, ViTs, Foundation & State-Space (2020–2026)'
     ];
 
-    // Helper: create a single unrolled layer record
     function mkLayer(id, name, type, inArr, outArr, params, currDesc, opts = {}) {
       return {
         id, name, type,
@@ -339,7 +747,6 @@
       };
     }
 
-    // Automatically chain rich prev/next transformation narratives across every unrolled layer
     function enrichLayerPipeline(layers) {
       const total = layers.length;
       for (let i = 0; i < total; i++) {
@@ -350,16 +757,535 @@
         const next = i < total - 1 ? layers[i + 1] : null;
         l.prevTransformation = prev
           ? `Receives tensor ${prev.outShape} from ${prev.name} (${TYPE_META[prev.type]?.label || prev.type}).`
-          : `Entry point of the network—ingests raw input data (${l.outShape}).`;
+          : `Entry point of the network—ingests live input tensor (${l.outShape}).`;
         l.nextTransformation = next
           ? `Passes ${l.outShape} forward into ${next.name} (${next.params}).`
-          : `Terminal output stage—delivers final predictions or reconstructed tensor.`;
+          : `Terminal output stage—delivers final predictions or segmentation mask.`;
       }
       return layers;
     }
 
     // =========================================================================
-    // 2. PROGRAMMATIC UNROLLED ARCHITECTURE BUILDERS (ZERO COLLAPSED LAYERS)
+    // 2. LIVE FORWARD-PASS TENSOR ENGINE (REAL PIXEL MATH PER LAYER)
+    // =========================================================================
+    const LIVE_RES = 48; // Fast real-time working resolution (48x48)
+    let currentInputKey = 'cat';
+    let currentInputLabel = 'Sample: Cat Face';
+    let liveResults = []; // Indexed by layer index
+    let showLiveTextures = true;
+
+    const SAMPLE_CLASSES = {
+      cat:    ['Tabby Cat', 'Persian Cat', 'Tiger', 'Lynx', 'Fox'],
+      digit:  ['Digit 7', 'Digit 1', 'Digit 9', 'Digit 2', 'Digit 3'],
+      shapes: ['Triangle', 'Circle', 'Square', 'Star', 'Polygon'],
+      mri:    ['Tumor Core', 'Edema', 'Cortex', 'Ventricle', 'Healthy'],
+      noise:  ['Static', 'Texture', 'Coral', 'Sand', 'Noise']
+    };
+
+    const CONV_KERNELS = [
+      { name: 'Sobel X (Vert Edges)', k: [-1,0,1, -2,0,2, -1,0,1] },
+      { name: 'Sobel Y (Horiz Edges)', k: [-1,-2,-1, 0,0,0, 1,2,1] },
+      { name: 'Laplacian (All Edges)', k: [0,-1,0, -1,4,-1, 0,-1,0] },
+      { name: 'Sharpen', k: [0,-1,0, -1,5,-1, 0,-1,0] },
+      { name: 'Gaussian Smooth', k: [1/16,2/16,1/16, 2/16,4/16,2/16, 1/16,2/16,1/16] },
+      { name: 'Diag 45°', k: [-2,-1,0, -1,0,1, 0,1,2] },
+      { name: 'Diag -45°', k: [0,-1,-2, 1,0,-1, 2,1,0] },
+      { name: 'Emboss', k: [-2,-1,0, -1,1,1, 0,1,2] }
+    ];
+
+    // Draw procedural dummy sample images onto a 64x64 preview canvas
+    function drawSampleInput(sampleType) {
+      const c = document.getElementById('input-preview-canvas');
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (sampleType === 'cat') {
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, '#0EA5E9'); g.addColorStop(1, '#1E293B');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        // Ears
+        ctx.fillStyle = '#F59E0B';
+        ctx.beginPath(); ctx.moveTo(14, 28); ctx.lineTo(18, 8); ctx.lineTo(30, 22); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(50, 28); ctx.lineTo(46, 8); ctx.lineTo(34, 22); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#FDBA74';
+        ctx.beginPath(); ctx.moveTo(18, 25); ctx.lineTo(20, 13); ctx.lineTo(26, 22); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(46, 25); ctx.lineTo(44, 13); ctx.lineTo(38, 22); ctx.closePath(); ctx.fill();
+        // Face
+        ctx.fillStyle = '#FBBF24';
+        ctx.beginPath(); ctx.arc(32, 36, 19, 0, Math.PI * 2); ctx.fill();
+        // Stripes
+        ctx.fillStyle = '#B45309';
+        ctx.fillRect(30, 18, 4, 8); ctx.fillRect(23, 20, 3, 6); ctx.fillRect(38, 20, 3, 6);
+        // Eyes
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath(); ctx.arc(24, 34, 3.8, 0, Math.PI * 2); ctx.arc(40, 34, 3.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath(); ctx.arc(23, 33, 1.3, 0, Math.PI * 2); ctx.arc(39, 33, 1.3, 0, Math.PI * 2); ctx.fill();
+        // Nose & mouth
+        ctx.fillStyle = '#F43F5E';
+        ctx.beginPath(); ctx.moveTo(29, 41); ctx.lineTo(35, 41); ctx.lineTo(32, 45); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(12, 40); ctx.lineTo(23, 42); ctx.moveTo(12, 45); ctx.lineTo(23, 44);
+        ctx.moveTo(52, 40); ctx.lineTo(41, 42); ctx.moveTo(52, 45); ctx.lineTo(41, 44); ctx.stroke();
+        currentInputLabel = 'Sample: Cat Face';
+      } else if (sampleType === 'digit') {
+        ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = '#F8FAFC'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath(); ctx.moveTo(16, 15); ctx.lineTo(48, 15); ctx.lineTo(27, 52); ctx.stroke();
+        ctx.strokeStyle = '#94A3B8'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(26, 33); ctx.lineTo(42, 33); ctx.stroke();
+        currentInputLabel = 'Sample: Digit "7"';
+      } else if (sampleType === 'shapes') {
+        ctx.fillStyle = '#F8FAFC'; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#2563EB'; ctx.fillRect(6, 8, 22, 22);
+        ctx.fillStyle = '#F43F5E'; ctx.beginPath(); ctx.arc(46, 20, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#10B981'; ctx.beginPath(); ctx.moveTo(32, 32); ctx.lineTo(52, 56); ctx.lineTo(12, 56); ctx.closePath(); ctx.fill();
+        currentInputLabel = 'Sample: Shapes';
+      } else if (sampleType === 'mri') {
+        ctx.fillStyle = '#020617'; ctx.fillRect(0, 0, W, H);
+        // Skull ring
+        ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(32, 32, 23, 27, 0, 0, Math.PI * 2); ctx.stroke();
+        // Brain parenchyma
+        const rg = ctx.createRadialGradient(32, 32, 4, 32, 32, 22);
+        rg.addColorStop(0, '#475569'); rg.addColorStop(0.65, '#64748B'); rg.addColorStop(1, '#334155');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.ellipse(32, 32, 20, 24, 0, 0, Math.PI * 2); ctx.fill();
+        // Ventricles
+        ctx.fillStyle = '#0F172A';
+        ctx.beginPath(); ctx.ellipse(27, 30, 3, 7, -0.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(37, 30, 3, 7, 0.2, 0, Math.PI * 2); ctx.fill();
+        // Highlighted bright lesion (easy to see in U-Net!)
+        ctx.fillStyle = '#F8FAFC';
+        ctx.beginPath(); ctx.ellipse(41, 24, 6, 5, 0.4, 0, Math.PI * 2); ctx.fill();
+        currentInputLabel = 'Sample: Brain MRI';
+      } else {
+        const img = ctx.createImageData(W, H);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = Math.floor(Math.random() * 255);
+          img.data[i] = v;
+          img.data[i+1] = Math.min(255, v + (Math.random() > 0.5 ? 25 : -25));
+          img.data[i+2] = Math.max(0, v - (Math.random() > 0.5 ? 20 : -35));
+          img.data[i+3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+        currentInputLabel = 'Sample: Random Noise';
+      }
+      document.getElementById('input-source-name').textContent = currentInputLabel;
+    }
+
+    // Extract normalized grayscale + RGB tensor from canvas
+    function extractTensor(canvas, size) {
+      const tmp = document.createElement('canvas');
+      tmp.width = size; tmp.height = size;
+      const tctx = tmp.getContext('2d');
+      tctx.drawImage(canvas, 0, 0, size, size);
+      const data = tctx.getImageData(0, 0, size, size).data;
+      const gray = new Float32Array(size * size);
+      const r = new Float32Array(size * size);
+      const g = new Float32Array(size * size);
+      const b = new Float32Array(size * size);
+      for (let i = 0; i < size * size; i++) {
+        const rv = data[i * 4] / 255;
+        const gv = data[i * 4 + 1] / 255;
+        const bv = data[i * 4 + 2] / 255;
+        r[i] = rv; g[i] = gv; b[i] = bv;
+        gray[i] = 0.299 * rv + 0.587 * gv + 0.114 * bv;
+      }
+      return { w: size, h: size, gray, r, g, b };
+    }
+
+    function convolve2D(src, w, h, kernel, applyRelu = true) {
+      const out = new Float32Array(w * h);
+      let maxVal = 1e-6;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          let sum = 0;
+          for (let ky = -1; ky <= 1; ky++) {
+            const sy = Math.min(h - 1, Math.max(0, y + ky));
+            for (let kx = -1; kx <= 1; kx++) {
+              const sx = Math.min(w - 1, Math.max(0, x + kx));
+              sum += src[sy * w + sx] * kernel[(ky + 1) * 3 + (kx + 1)];
+            }
+          }
+          const v = applyRelu ? Math.max(0, sum) : Math.abs(sum);
+          out[y * w + x] = v;
+          if (v > maxVal) maxVal = v;
+        }
+      }
+      for (let i = 0; i < out.length; i++) out[i] /= maxVal;
+      return out;
+    }
+
+    function pool2D(src, w, h, mode = 'max') {
+      const nw = Math.max(4, Math.floor(w / 2));
+      const nh = Math.max(4, Math.floor(h / 2));
+      const out = new Float32Array(nw * nh);
+      for (let y = 0; y < nh; y++) {
+        for (let x = 0; x < nw; x++) {
+          const sx = x * 2, sy = y * 2;
+          const v0 = src[sy * w + sx] || 0;
+          const v1 = src[sy * w + Math.min(w - 1, sx + 1)] || 0;
+          const v2 = src[Math.min(h - 1, sy + 1) * w + sx] || 0;
+          const v3 = src[Math.min(h - 1, sy + 1) * w + Math.min(w - 1, sx + 1)] || 0;
+          out[y * nw + x] = mode === 'max' ? Math.max(v0, v1, v2, v3) : (v0 + v1 + v2 + v3) * 0.25;
+        }
+      }
+      return { data: out, w: nw, h: nh };
+    }
+
+    function resizeBilinear(src, sw, sh, dw, dh) {
+      const out = new Float32Array(dw * dh);
+      for (let y = 0; y < dh; y++) {
+        const gy = (y / Math.max(1, dh - 1)) * (sh - 1);
+        const y0 = Math.floor(gy), y1 = Math.min(sh - 1, y0 + 1), fy = gy - y0;
+        for (let x = 0; x < dw; x++) {
+          const gx = (x / Math.max(1, dw - 1)) * (sw - 1);
+          const x0 = Math.floor(gx), x1 = Math.min(sw - 1, x0 + 1), fx = gx - x0;
+          const a = src[y0 * sw + x0] * (1 - fx) + src[y0 * sw + x1] * fx;
+          const b = src[y1 * sw + x0] * (1 - fx) + src[y1 * sw + x1] * fx;
+          out[y * dw + x] = a * (1 - fy) + b * fy;
+        }
+      }
+      return out;
+    }
+
+    function blendMaps(a, b, alpha = 0.5) {
+      const out = new Float32Array(a.length);
+      let maxV = 1e-6;
+      for (let i = 0; i < a.length; i++) {
+        const v = a[i] * (1 - alpha) + b[i] * alpha;
+        out[i] = v;
+        if (v > maxV) maxV = v;
+      }
+      for (let i = 0; i < out.length; i++) out[i] /= maxV;
+      return out;
+    }
+
+    // Viridis-inspired color ramp for crisp, realistic scientific feature-map rendering
+    function colorRamp(v, palette = 'viridis') {
+      const t = Math.max(0, Math.min(1, v));
+      if (palette === 'inferno') {
+        const r = Math.min(255, Math.floor(255 * Math.pow(t, 0.55)));
+        const g = Math.min(255, Math.floor(255 * Math.pow(Math.max(0, t - 0.15) / 0.85, 1.45)));
+        const b = Math.min(255, Math.floor(255 * (Math.sin(t * Math.PI) * 0.65 + (1 - t) * 0.18)));
+        return [r, g, b];
+      }
+      if (palette === 'cyan') {
+        return [Math.floor(20 + t * 80), Math.floor(35 + t * 200), Math.floor(60 + t * 195)];
+      }
+      if (palette === 'magenta') {
+        return [Math.floor(30 + t * 225), Math.floor(15 + t * 90), Math.floor(45 + t * 210)];
+      }
+      if (palette === 'mask') {
+        const active = t > 0.52 ? 1 : 0;
+        return active ? [56, 189, 248] : [Math.floor(15 + t * 50), Math.floor(23 + t * 55), Math.floor(42 + t * 70)];
+      }
+      // Classic viridis-like scientific map
+      const r = Math.floor(68 + t * (t * 185));
+      const g = Math.floor(12 + Math.pow(t, 0.8) * 220);
+      const b = Math.floor(84 + Math.sin(t * Math.PI * 0.9) * 120 - t * 30);
+      return [Math.max(0, Math.min(255, r)), Math.max(0, Math.min(255, g)), Math.max(0, Math.min(255, b))];
+    }
+
+    function renderMapToCanvas(data, w, h, palette = 'viridis', size = 64) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        const [r, g, b] = colorRamp(data[i], palette);
+        img.data[i * 4] = r;
+        img.data[i * 4 + 1] = g;
+        img.data[i * 4 + 2] = b;
+        img.data[i * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      if (size === w && size === h) return c;
+      const out = document.createElement('canvas');
+      out.width = size; out.height = size;
+      const octx = out.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(c, 0, 0, size, size);
+      return out;
+    }
+
+    function renderRGBToCanvas(r, g, b, w, h, size = 96) {
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      const img = ctx.createImageData(w, h);
+      for (let i = 0; i < w * h; i++) {
+        img.data[i * 4] = Math.floor(r[i] * 255);
+        img.data[i * 4 + 1] = Math.floor(g[i] * 255);
+        img.data[i * 4 + 2] = Math.floor(b[i] * 255);
+        img.data[i * 4 + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      const out = document.createElement('canvas');
+      out.width = size; out.height = size;
+      out.getContext('2d').drawImage(c, 0, 0, size, size);
+      return out;
+    }
+
+    function renderBarCanvas(probs, labels, size = 96) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0F172A'; ctx.fillRect(0, 0, size, size);
+      const pad = 8, barH = (size - pad * 2) / probs.length;
+      probs.forEach((p, idx) => {
+        const y = pad + idx * barH + 2;
+        const bw = Math.max(3, (size - pad * 2) * p);
+        ctx.fillStyle = idx === 0 ? '#F59E0B' : (idx === 1 ? '#38BDF8' : '#475569');
+        ctx.fillRect(pad, y, bw, barH - 5);
+        ctx.fillStyle = '#E2E8F0';
+        ctx.font = 'bold 9px Inter, sans-serif';
+        ctx.fillText(`${Math.round(p * 100)}%`, Math.min(size - 24, pad + bw + 2), y + barH - 7);
+      });
+      return c;
+    }
+
+    function computeStats(arr) {
+      let sum = 0, active = 0, max = -Infinity, min = Infinity;
+      for (let i = 0; i < arr.length; i++) {
+        const v = arr[i];
+        sum += v;
+        if (v > 0.1) active++;
+        if (v > max) max = v;
+        if (v < min) min = v;
+      }
+      return {
+        mean: (sum / Math.max(1, arr.length)).toFixed(2),
+        activePct: Math.round((active / Math.max(1, arr.length)) * 100),
+        max: max.toFixed(2),
+        min: min.toFixed(2)
+      };
+    }
+
+    // Core Forward Pass across every unrolled layer of the active model
+    function runLiveForwardPass(model) {
+      const t0 = performance.now();
+      const inputCanvas = document.getElementById('input-preview-canvas');
+      const base = extractTensor(inputCanvas, LIVE_RES);
+      const results = [];
+      const cacheById = {};
+
+      let curMap = base.gray;
+      let curW = base.w;
+      let curH = base.h;
+
+      const paletteByType = {
+        conv: 'viridis',
+        pool: 'inferno',
+        residual: 'viridis',
+        dense: 'cyan',
+        inception: 'viridis',
+        mbconv: 'cyan',
+        transformer: 'inferno',
+        ssm: 'magenta',
+        upsample: 'cyan',
+        fc: 'viridis',
+        autoencoder: 'viridis',
+        recurrent: 'inferno',
+        output: 'mask'
+      };
+
+      model.layers.forEach((l, idx) => {
+        let previewChannels = [];
+        let plateCanvas = null;
+        let probs = null;
+        const pal = paletteByType[l.type] || 'viridis';
+        const statsTarget = { data: curMap, w: curW, h: curH };
+
+        if (l.type === 'input') {
+          curMap = base.gray; curW = base.w; curH = base.h;
+          previewChannels = [
+            { label: 'Red Ch', data: base.r, w: curW, h: curH, pal: 'inferno' },
+            { label: 'Green Ch', data: base.g, w: curW, h: curH, pal: 'viridis' },
+            { label: 'Blue Ch', data: base.b, w: curW, h: curH, pal: 'cyan' },
+            { label: 'Luma', data: base.gray, w: curW, h: curH, pal: 'viridis' }
+          ];
+          plateCanvas = renderRGBToCanvas(base.r, base.g, base.b, base.w, base.h, 96);
+        } else if (l.type === 'conv' || l.type === 'inception' || l.type === 'mbconv') {
+          const kIdx = idx % CONV_KERNELS.length;
+          const chMaps = [];
+          for (let c = 0; c < 4; c++) {
+            const kDef = CONV_KERNELS[(kIdx + c) % CONV_KERNELS.length];
+            const fmap = convolve2D(curMap, curW, curH, kDef.k, true);
+            chMaps.push({ label: kDef.name, data: fmap, w: curW, h: curH, pal });
+          }
+          previewChannels = chMaps;
+          // Primary propagated feature map blends Sobel/Laplacian energy
+          curMap = blendMaps(chMaps[0].data, chMaps[1].data, 0.5);
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, pal, 96);
+        } else if (l.type === 'pool') {
+          const pooled = pool2D(curMap, curW, curH, l.name.toLowerCase().includes('avg') ? 'avg' : 'max');
+          curMap = pooled.data; curW = pooled.w; curH = pooled.h;
+          previewChannels = [
+            { label: 'Max/Avg Pooled', data: curMap, w: curW, h: curH, pal: 'inferno' },
+            { label: 'Sharpened', data: convolve2D(curMap, curW, curH, CONV_KERNELS[3].k, true), w: curW, h: curH, pal: 'viridis' }
+          ];
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, 'inferno', 96);
+        } else if (l.type === 'residual' || l.type === 'dense') {
+          const skipSrc = (l.skipFrom && cacheById[l.skipFrom]) ? cacheById[l.skipFrom] : (l.denseFrom && l.denseFrom[0] && cacheById[l.denseFrom[0]]);
+          const convF = convolve2D(curMap, curW, curH, CONV_KERNELS[(idx + 2) % CONV_KERNELS.length].k, true);
+          if (skipSrc) {
+            const resizedSkip = (skipSrc.w === curW && skipSrc.h === curH)
+              ? skipSrc.data
+              : resizeBilinear(skipSrc.data, skipSrc.w, skipSrc.h, curW, curH);
+            curMap = blendMaps(convF, resizedSkip, l.type === 'dense' ? 0.62 : 0.48);
+          } else {
+            curMap = convF;
+          }
+          previewChannels = [
+            { label: 'F(x) Branch', data: convF, w: curW, h: curH, pal: 'inferno' },
+            { label: 'y = F(x) + x', data: curMap, w: curW, h: curH, pal }
+          ];
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, pal, 96);
+        } else if (l.type === 'transformer') {
+          // Patch-grid self-attention salience heatmap
+          const grid = 8;
+          const patch = resizeBilinear(curMap, curW, curH, grid, grid);
+          const mean = patch.reduce((a, b) => a + b, 0) / patch.length;
+          const attn = new Float32Array(grid * grid);
+          let sumExp = 0;
+          for (let i = 0; i < patch.length; i++) {
+            const e = Math.exp((patch[i] - mean) * 4.2 + Math.sin((i + idx) * 0.7) * 0.25);
+            attn[i] = e; sumExp += e;
+          }
+          for (let i = 0; i < attn.length; i++) attn[i] = Math.min(1, (attn[i] / sumExp) * grid * 2.2);
+          const attnUp = resizeBilinear(attn, grid, grid, curW, curH);
+          curMap = blendMaps(curMap, attnUp, 0.58);
+          previewChannels = [
+            { label: 'Attn Grid 8×8', data: attn, w: grid, h: grid, pal: 'inferno' },
+            { label: 'Token Focus', data: curMap, w: curW, h: curH, pal: 'inferno' }
+          ];
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, 'inferno', 96);
+        } else if (l.type === 'ssm') {
+          // Selective State-Space bidirectional scan wave
+          const scan = new Float32Array(curW * curH);
+          let hState = 0;
+          for (let i = 0; i < scan.length; i++) {
+            hState = hState * 0.78 + curMap[i] * 0.42;
+            scan[i] = hState;
+          }
+          hState = 0;
+          let maxV = 1e-6;
+          for (let i = scan.length - 1; i >= 0; i--) {
+            hState = hState * 0.78 + curMap[i] * 0.42;
+            scan[i] = (scan[i] + hState) * 0.5;
+            if (scan[i] > maxV) maxV = scan[i];
+          }
+          for (let i = 0; i < scan.length; i++) scan[i] /= maxV;
+          curMap = scan;
+          previewChannels = [
+            { label: 'Bi-SSM Scan', data: curMap, w: curW, h: curH, pal: 'magenta' }
+          ];
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, 'magenta', 96);
+        } else if (l.type === 'upsample') {
+          const tw = Math.min(LIVE_RES, curW * 2);
+          const th = Math.min(LIVE_RES, curH * 2);
+          let up = resizeBilinear(curMap, curW, curH, tw, th);
+          if (l.bridgeFrom && cacheById[l.bridgeFrom]) {
+            const enc = cacheById[l.bridgeFrom];
+            const encR = resizeBilinear(enc.data, enc.w, enc.h, tw, th);
+            up = blendMaps(up, encR, 0.55);
+          }
+          curMap = up; curW = tw; curH = th;
+          previewChannels = [
+            { label: 'Decoded + Skip', data: curMap, w: curW, h: curH, pal: 'cyan' }
+          ];
+          plateCanvas = renderMapToCanvas(curMap, curW, curH, 'cyan', 96);
+        } else if (l.type === 'fc' || l.type === 'autoencoder' || l.type === 'recurrent') {
+          // Compact 1D/latent activation fingerprint
+          const lat = resizeBilinear(curMap, curW, curH, 16, 4);
+          previewChannels = [
+            { label: 'Latent Vector', data: lat, w: 16, h: 4, pal }
+          ];
+          plateCanvas = renderMapToCanvas(lat, 16, 4, pal, 96);
+        } else if (l.type === 'output') {
+          const isSeg = model.layout === 'unet' || l.name.toLowerCase().includes('mask') || l.name.toLowerCase().includes('depth');
+          if (isSeg) {
+            const seg = resizeBilinear(curMap, curW, curH, LIVE_RES, LIVE_RES);
+            previewChannels = [
+              { label: 'Predicted Mask', data: seg, w: LIVE_RES, h: LIVE_RES, pal: 'mask' }
+            ];
+            plateCanvas = renderMapToCanvas(seg, LIVE_RES, LIVE_RES, 'mask', 96);
+          } else {
+            // Compute pseudo-softmax distribution driven by live image statistics
+            const st = computeStats(curMap);
+            const seed = parseFloat(st.mean) * 10 + (base.r[0] || 0) * 3;
+            const raw = [3.1 + Math.sin(seed) * 0.4, 1.4, 0.7, 0.2, -0.3];
+            const exps = raw.map(v => Math.exp(v));
+            const s = exps.reduce((a, b) => a + b, 0);
+            probs = exps.map(e => e / s);
+            const labels = SAMPLE_CLASSES[currentInputKey] || ['Class A', 'Class B', 'Class C', 'Class D', 'Class E'];
+            plateCanvas = renderBarCanvas(probs, labels, 96);
+            previewChannels = [
+              { label: 'Final Activation', data: curMap, w: curW, h: curH, pal: 'inferno' }
+            ];
+          }
+        }
+
+        const stats = computeStats(curMap);
+        cacheById[l.id] = { data: curMap, w: curW, h: curH };
+        results.push({
+          id: l.id,
+          name: l.name,
+          w: curW, h: curH,
+          data: curMap,
+          previewChannels,
+          plateCanvas,
+          stats,
+          probs
+        });
+      });
+
+      liveResults = results;
+      const ms = (performance.now() - t0).toFixed(1);
+      document.getElementById('input-process-time').textContent = `Processed ${model.layers.length} layers in ${ms}ms`;
+      applyLiveTexturesToMeshes();
+    }
+
+    function applyLiveTexturesToMeshes() {
+      layerMeshes.forEach((mesh, idx) => {
+        const res = liveResults[idx];
+        if (!res || !res.plateCanvas) return;
+        const baseColor = mesh.userData.baseColor;
+
+        // Clean old material array or texture
+        const disposeMat = m => { if (m.map) m.map.dispose(); m.dispose(); };
+        if (Array.isArray(mesh.material)) mesh.material.forEach(disposeMat);
+        else if (mesh.material) disposeMat(mesh.material);
+
+        if (showLiveTextures) {
+          const tex = new THREE.CanvasTexture(res.plateCanvas);
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.NearestFilter;
+          const sideMat = new THREE.MeshStandardMaterial({
+            color: baseColor, roughness: 0.36, metalness: 0.08,
+            transparent: true, opacity: 0.88
+          });
+          const faceMat = new THREE.MeshStandardMaterial({
+            map: tex, roughness: 0.30, metalness: 0.05,
+            transparent: true, opacity: 0.96
+          });
+          // BoxGeometry faces: [+X, -X, +Y, -Y, +Z, -Z]
+          // Put live activation map on +X and -X (the broad plate faces facing the flow!)
+          mesh.material = [faceMat, faceMat, sideMat, sideMat, sideMat, sideMat];
+        } else {
+          mesh.material = new THREE.MeshStandardMaterial({
+            color: baseColor, roughness: 0.34, metalness: 0.08,
+            transparent: true, opacity: mesh.userData.baseOpacity
+          });
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. PROGRAMMATIC UNROLLED ARCHITECTURE BUILDERS
     // =========================================================================
     function buildVGG(id, name, blocks, paramsLabel) {
       const layers = [
@@ -374,7 +1300,7 @@
             `c${bIdx+1}_${k}`, `Conv ${bIdx+1}-${k}`, 'conv',
             [res, res, prevC], [res, res, c],
             `Conv2d(3×3, s=1, p=1) + ReLU · ${c} filters`,
-            `Applies ${c} learnable 3×3 filters across the full ${res}×${res} spatial map to extract increasingly abstract features.`
+            `Applies ${c} learnable 3×3 filters across the ${res}×${res} spatial map to extract edges and textures.`
           ));
           prevC = c;
         }
@@ -383,14 +1309,14 @@
           `p${bIdx+1}`, `MaxPool ${bIdx+1}`, 'pool',
           [res, res, c], [nextRes, nextRes, c],
           'MaxPool2d(2×2, s=2)',
-          `Downsamples spatial height and width from ${res}×${res} to ${nextRes}×${nextRes} while keeping all ${c} channels.`
+          `Downsamples spatial height and width from ${res}×${res} to ${nextRes}×${nextRes}.`
         ));
         res = nextRes;
       });
       layers.push(
-        mkLayer('fc6', 'FC 6', 'fc', [7, 7, 512], [1, 1, 4096], 'Flatten(25,088) → Dense(4096) + ReLU', 'Flattens spatial maps into a 25,088-D vector and projects to 4,096 neurons.'),
-        mkLayer('fc7', 'FC 7', 'fc', [1, 1, 4096], [1, 1, 4096], 'Dense(4096) + ReLU + Dropout', 'Refines the 4,096-D semantic embedding space for classification.'),
-        mkLayer('fc8', 'FC 8 (Softmax)', 'output', [1, 1, 4096], [1, 1, 1000], 'Dense(4096 → 1000) + Softmax', 'Outputs probability distribution across 1,000 ImageNet classes.')
+        mkLayer('fc6', 'FC 6', 'fc', [7, 7, 512], [1, 1, 4096], 'Flatten(25,088) → Dense(4096)', 'Flattens spatial maps into a compact semantic embedding vector.'),
+        mkLayer('fc7', 'FC 7', 'fc', [1, 1, 4096], [1, 1, 4096], 'Dense(4096) + ReLU + Dropout', 'Refines high-level features before final classification.'),
+        mkLayer('fc8', 'FC 8 (Softmax)', 'output', [1, 1, 4096], [1, 1, 1000], 'Dense(4096 → 1000) + Softmax', 'Outputs probability distribution across classes.')
       );
       return {
         id, name, year: 2014, era: ERAS[2], params: paramsLabel, input: '224×224×3', layout: 'linear',
@@ -421,7 +1347,7 @@
             bId, `${tag} ${sIdx+2}-${b}`, 'residual',
             [res, res, prevC], [nextRes, nextRes, outC],
             `${op} + Skip Add`,
-            `Computes residual mapping y = F(x) + x inside Stage ${sIdx+2}, Block ${b} of ${cnt}. Every individual block is rendered explicitly.`,
+            `Computes residual mapping y = F(x) + x inside Stage ${sIdx+2}, Block ${b} of ${cnt}.`,
             { skipFrom: prevId, skipEvery: 1 }
           ));
           prevId = bId;
@@ -431,7 +1357,7 @@
       });
       layers.push(
         mkLayer('gap', 'Global AvgPool', 'pool', [res, res, prevC], [1, 1, prevC], `AvgPool(${res}×${res})`, `Collapses each ${res}×${res} feature map into a single mean value.`),
-        mkLayer('out', 'FC + Softmax', 'output', [1, 1, prevC], [1, 1, 1000], `Dense(${prevC} → 1000) + Softmax`, 'Outputs final 1,000-class ImageNet probabilities.')
+        mkLayer('out', 'FC + Softmax', 'output', [1, 1, prevC], [1, 1, 1000], `Dense(${prevC} → 1000) + Softmax`, 'Outputs final class probabilities.')
       );
       return {
         id, name, year: isSE ? 2017 : (isResNeXt || widthMul > 1 ? 2016 : 2015),
@@ -456,7 +1382,7 @@
             idL, `D${bIdx+1}-L${l}`, 'dense',
             [res, res, c], [res, res, nextC],
             `BN-ReLU-1×1-3×3 (k=+${growth})`,
-            `Concatenates ${growth} new feature maps onto all prior maps in Dense Block ${bIdx+1} (${l}/${cnt}).`,
+            `Concatenates ${growth} new feature maps onto prior maps in Dense Block ${bIdx+1} (${l}/${cnt}).`,
             { denseFrom: blockIds.length >= 2 ? [blockIds[blockIds.length - 2]] : (blockIds.length === 1 ? [blockIds[0]] : []) }
           ));
           blockIds.push(idL);
@@ -477,7 +1403,7 @@
       });
       layers.push(
         mkLayer('gap', 'Global AvgPool', 'pool', [res, res, c], [1, 1, c], `AvgPool(${res}×${res})`, 'Pools final dense feature maps globally.'),
-        mkLayer('out', 'Softmax', 'output', [1, 1, c], [1, 1, 1000], `Dense(${c} → 1000) + Softmax`, 'Outputs 1,000-class probabilities.')
+        mkLayer('out', 'Softmax', 'output', [1, 1, c], [1, 1, 1000], `Dense(${c} → 1000) + Softmax`, 'Outputs final class probabilities.')
       );
       return {
         id, name, year: 2016, era: ERAS[2], params: paramsLabel, input: '224×224×3', layout: 'densenet',
@@ -491,16 +1417,11 @@
         mkLayer('in', 'Input', 'input', null, [res, res, 3], `RGB ${res}×${res}×3`, `Compound-scaled input image resolution (${res}×${res}).`),
         mkLayer('stem', 'Stem Conv', 'conv', [res, res, 3], [Math.ceil(res/2), Math.ceil(res/2), Math.round(32*widthMul)], '3×3, s=2 + BN + SiLU', 'Stem convolution extracts initial edge patterns.')
       ];
-      let curRes = Math.ceil(res / 2);
-      let prevC = Math.round(32 * widthMul);
-      let prevId = 'stem';
+      let curRes = Math.ceil(res / 2), prevC = Math.round(32 * widthMul), prevId = 'stem';
       const baseSpecs = [
-        { k: '3×3', c: 16, s: 1, exp: 1 },
-        { k: '3×3', c: 24, s: 2, exp: 6 },
-        { k: '5×5', c: 40, s: 2, exp: 6 },
-        { k: '3×3', c: 80, s: 2, exp: 6 },
-        { k: '5×5', c: 112, s: 1, exp: 6 },
-        { k: '5×5', c: 192, s: 2, exp: 6 },
+        { k: '3×3', c: 16, s: 1, exp: 1 }, { k: '3×3', c: 24, s: 2, exp: 6 },
+        { k: '5×5', c: 40, s: 2, exp: 6 }, { k: '3×3', c: 80, s: 2, exp: 6 },
+        { k: '5×5', c: 112, s: 1, exp: 6 }, { k: '5×5', c: 192, s: 2, exp: 6 },
         { k: '3×3', c: 320, s: 1, exp: 6 }
       ];
       blocks.forEach((cnt, sIdx) => {
@@ -518,9 +1439,7 @@
             `Unrolled ${opName} block (${b}/${cnt}) with Squeeze-and-Excitation channel reweighting.`,
             { skipFrom: stride === 1 ? prevId : null }
           ));
-          prevId = bId;
-          prevC = outC;
-          curRes = nextRes;
+          prevId = bId; prevC = outC; curRes = nextRes;
         }
       });
       const headC = Math.round(1280 * widthMul);
@@ -549,7 +1468,7 @@
           bId, `ViT Block ${i}`, 'transformer',
           [14, 14, dim], [14, 14, dim],
           `MHSA (${heads} heads) + MLP + LN`,
-          `Individual Transformer Encoder block ${i} of ${numBlocks}: global self-attention lets every image patch attend to every other patch.`,
+          `Transformer Encoder block ${i}/${numBlocks}: global self-attention lets every image patch attend to every other patch.`,
           { skipFrom: prevId }
         ));
         prevId = bId;
@@ -591,60 +1510,18 @@
     }
 
     // =========================================================================
-    // 3. COMPLETE CHRONOLOGICAL MODEL REGISTRY (1943–2026)
+    // 4. MODEL LIBRARY (1943–2026)
     // =========================================================================
     const MODEL_LIBRARY = [
-      // --- ERA 1: FOUNDATIONAL ANNs & MLPs (1943–2009) ---
       buildSimpleModel('mcculloch-pitts', 'McCulloch–Pitts Neuron', 1943, ERAS[0], 'Binary', 'x₁..xₙ', 'First mathematical threshold logic model of a biological neuron.', [
         ['Inputs', 'input', null, [1,1,4], 'Binary {0,1}', 'Receives binary excitatory/inhibitory signals.'],
         ['Weighted Sum', 'fc', [1,1,4], [1,1,1], 'Σ xᵢ', 'Sums all incoming signals.'],
         ['Step Output', 'output', [1,1,1], [1,1,1], 'Step(θ)', 'Fires 1 if sum ≥ threshold θ, else 0.']
       ]),
-      buildSimpleModel('hebbian', 'Hebbian Learning', 1949, ERAS[0], 'Rule', 'Pre/Post', 'Cells that fire together wire together (Δw = η·x·y).', [
-        ['Pre-Synaptic', 'input', null, [1,1,4], 'x', 'Input neuron activations.'],
-        ['Synapse Update', 'fc', [1,1,4], [1,1,4], 'Δw = η·x·y', 'Strengthens connections with correlated firing.'],
-        ['Post-Synaptic', 'output', [1,1,4], [1,1,2], 'y = Wx', 'Output activations.']
-      ]),
       buildSimpleModel('perceptron', 'Perceptron', 1957, ERAS[0], 'n+1', 'x ∈ ℝⁿ', 'Single-layer linear binary classifier invented by Frank Rosenblatt.', [
         ['Input Layer', 'input', null, [1,1,8], 'x₁..x₈', 'No hidden layer—inputs connect directly to output.'],
         ['Linear Sum', 'fc', [1,1,8], [1,1,1], 'w·x + b', 'Computes weighted linear hyperplane.'],
         ['Binary Out', 'output', [1,1,1], [1,1,1], 'Sign', 'Outputs +1 or -1 class label.']
-      ]),
-      buildSimpleModel('adaline', 'ADALINE', 1960, ERAS[0], 'n+1', 'x ∈ ℝⁿ', 'Adaptive Linear Neuron trained with LMS / Delta rule.', [
-        ['Inputs', 'input', null, [1,1,8], 'x', 'Continuous real-valued inputs.'],
-        ['Linear Unit', 'fc', [1,1,8], [1,1,1], 'w·x + b', 'LMS error computed before quantizer.'],
-        ['Quantizer', 'output', [1,1,1], [1,1,1], 'Threshold', 'Final binary decision.']
-      ]),
-      buildSimpleModel('madaline', 'MADALINE', 1962, ERAS[0], 'Multi-Unit', 'x ∈ ℝⁿ', 'Multiple ADALINE units combined in parallel.', [
-        ['Inputs', 'input', null, [1,1,8], 'x', 'Shared input vector.'],
-        ['ADALINE 1', 'fc', [1,1,8], [1,1,4], 'w₁·x + b₁', 'Parallel adaptive linear unit 1.'],
-        ['ADALINE 2', 'fc', [1,1,8], [1,1,4], 'w₂·x + b₂', 'Parallel adaptive linear unit 2.'],
-        ['Logic Out', 'output', [1,1,4], [1,1,1], 'AND/OR/MAJ', 'Combines unit votes.']
-      ]),
-      buildSimpleModel('neocognitron', 'Neocognitron', 1980, ERAS[0], 'Early CNN', '16×16×1', 'Hierarchical S-cell and C-cell precursor to modern CNNs.', [
-        ['Input', 'input', null, [16,16,1], '16×16', 'Visual pattern grid.'],
-        ['S1 Layer', 'conv', [16,16,1], [12,12,8], 'Feature Detect', 'Simple cells detect local edges.'],
-        ['C1 Layer', 'pool', [12,12,8], [6,6,8], 'Shift Tolerance', 'Complex cells pool features for shift invariance.'],
-        ['S2 Layer', 'conv', [6,6,8], [4,4,16], 'Complex Detect', 'Combines edges into shapes.'],
-        ['C2 Output', 'output', [4,4,16], [1,1,10], 'Recognize', 'Outputs recognized pattern.']
-      ]),
-      buildSimpleModel('hopfield', 'Hopfield Network', 1982, ERAS[0], 'N²', 'N Binary', 'Symmetric recurrent associative memory minimizing energy.', [
-        ['State Input', 'input', null, [1,1,16], 's(0)', 'Initial corrupted memory pattern.'],
-        ['Energy Loop 1', 'recurrent', [1,1,16], [1,1,16], 'E = -½sᵀWs', 'Updates neurons asynchronously to lower energy.'],
-        ['Energy Loop 2', 'recurrent', [1,1,16], [1,1,16], 'Converge', 'Settles into nearest stored attractor state.'],
-        ['Recall Out', 'output', [1,1,16], [1,1,16], 's*', 'Recovered clean memory.']
-      ]),
-      buildSimpleModel('som', 'Self-Organizing Map (SOM)', 1982, ERAS[0], 'Grid', 'x ∈ ℝᵈ', 'Competitive unsupervised 2D topology-preserving map.', [
-        ['Data Input', 'input', null, [1,1,16], 'x ∈ ℝ¹⁶', 'High-dimensional input vector.'],
-        ['BMU Match', 'fc', [1,1,16], [8,8,1], 'argmin ‖x−w‖', 'Finds Best Matching Unit on 2D lattice.'],
-        ['Neighborhood', 'conv', [8,8,1], [8,8,1], 'Gaussian Update', 'Pulls neighbor weights toward input.'],
-        ['2D Map Out', 'output', [8,8,1], [8,8,1], 'Cluster Grid', 'Topology-preserving cluster map.']
-      ]),
-      buildSimpleModel('boltzmann', 'Boltzmann Machine', 1985, ERAS[0], 'Energy', 'Visible+Hidden', 'Stochastic energy-based recurrent generative network.', [
-        ['Visible', 'input', null, [1,1,16], 'v', 'Observed binary units.'],
-        ['Hidden 1', 'recurrent', [1,1,16], [1,1,16], 'Gibbs Sample', 'Stochastic symmetric connections.'],
-        ['Hidden 2', 'recurrent', [1,1,16], [1,1,16], 'Energy Min', 'Learns joint data distribution.'],
-        ['Output', 'output', [1,1,16], [1,1,16], 'P(v)', 'Reconstructed sample.']
       ]),
       buildSimpleModel('mlp', 'MLP (Multilayer Perceptron)', 1986, ERAS[0], 'Dense', '784-D', 'Classic deep feedforward network trained via backpropagation.', [
         ['Input', 'input', null, [1,1,784], '784', 'Flattened input features.'],
@@ -653,33 +1530,6 @@
         ['Hidden 3', 'fc', [1,1,256], [1,1,128], 'Dense + ReLU', 'Compact task features.'],
         ['Output', 'output', [1,1,128], [1,1,10], 'Softmax', 'Final class probabilities.']
       ]),
-      buildSimpleModel('rbm', 'Restricted Boltzmann Machine', 1986, ERAS[0], 'Bipartite', 'v ∈ ℝᵐ', 'Bipartite energy model with no intra-layer links.', [
-        ['Visible v', 'input', null, [1,1,64], 'v', 'Input visible units.'],
-        ['Hidden h', 'fc', [1,1,64], [1,1,32], 'P(h|v) = σ(Wv+b)', 'Conditional sampling without hidden-hidden edges.'],
-        ['Recon v̂', 'output', [1,1,32], [1,1,64], 'P(v|h)', 'Contrastive Divergence reconstruction.']
-      ]),
-      buildSimpleModel('elman-rnn', 'Elman RNN', 1990, ERAS[0], 'SRN', 'Seq[T]', 'Simple Recurrent Network with hidden-state context copy.', [
-        ['Input xₜ', 'input', null, [1,1,32], 'xₜ', 'Current time step input.'],
-        ['Hidden hₜ', 'recurrent', [1,1,32], [1,1,64], 'tanh(Wx+Uhₜ₋₁)', 'Combines input with previous hidden state.'],
-        ['Context cₜ', 'recurrent', [1,1,64], [1,1,64], 'Copy hₜ₋₁', 'Stores memory of previous step.'],
-        ['Output yₜ', 'output', [1,1,64], [1,1,16], 'Softmax', 'Time-step prediction.']
-      ]),
-      buildSimpleModel('jordan-rnn', 'Jordan RNN', 1991, ERAS[0], 'SRN', 'Seq[T]', 'Feeds previous output back into the context layer.', [
-        ['Input xₜ', 'input', null, [1,1,32], 'xₜ', 'Current time step input.'],
-        ['Hidden hₜ', 'recurrent', [1,1,32], [1,1,64], 'tanh', 'Processes input + previous output context.'],
-        ['Output yₜ', 'output', [1,1,64], [1,1,16], 'Feedback', 'Predicted output fed back as next context.']
-      ]),
-      buildSimpleModel('tdnn', 'TDNN (Time-Delay NN)', 1991, ERAS[0], '1D Conv', 'Audio[T×F]', 'Temporal sliding window network for speech recognition.', [
-        ['Spectrogram', 'input', null, [32,16,1], 'T×F', 'Time-frequency audio patch.'],
-        ['Delay Layer 1', 'conv', [32,16,1], [28,1,32], '1D Conv k=5', 'Captures short phoneme transitions.'],
-        ['Delay Layer 2', 'conv', [28,1,32], [22,1,64], '1D Conv k=7', 'Aggregates longer word context.'],
-        ['Output', 'output', [22,1,64], [1,1,10], 'Softmax', 'Phoneme/word probabilities.']
-      ]),
-      buildSimpleModel('rbfn', 'RBFN', 1995, ERAS[0], 'Gaussian', 'x ∈ ℝᵈ', 'Uses radial Gaussian basis functions in the hidden layer.', [
-        ['Input', 'input', null, [1,1,8], 'x', 'Continuous feature vector.'],
-        ['RBF Centers', 'fc', [1,1,8], [1,1,32], 'exp(-‖x-c‖²/2σ²)', 'Measures distance to learned prototype centers.'],
-        ['Linear Out', 'output', [1,1,32], [1,1,4], 'Weighted Sum', 'Linear combination of RBF responses.']
-      ]),
       buildSimpleModel('lstm', 'LSTM', 1997, ERAS[0], 'Gated', 'Seq[T]', 'Long Short-Term Memory with Forget, Input, and Output gates.', [
         ['Input xₜ', 'input', null, [1,1,64], 'xₜ, hₜ₋₁', 'Current sequence token + previous state.'],
         ['Forget Gate', 'recurrent', [1,1,64], [1,1,128], 'fₜ = σ(Wf·x)', 'Decides what to erase from cell memory.'],
@@ -687,54 +1537,15 @@
         ['Cell State cₜ', 'residual', [1,1,128], [1,1,128], 'cₜ = fₜ⊙cₜ₋₁ + iₜ⊙c̃ₜ', 'Additive memory highway prevents vanishing gradients.'],
         ['Output Gate', 'output', [1,1,128], [1,1,128], 'hₜ = oₜ⊙tanh(cₜ)', 'Exposes gated hidden state.']
       ]),
-      buildSimpleModel('birnn', 'Bidirectional RNN', 1997, ERAS[0], 'Bi-Dir', 'Seq[T]', 'Reads sequence both forward and backward simultaneously.', [
-        ['Sequence', 'input', null, [1,1,64], 'x₁..xᵀ', 'Full sequence input.'],
-        ['Forward RNN', 'recurrent', [1,1,64], [1,1,128], '→ hₜ', 'Processes past to future.'],
-        ['Backward RNN', 'recurrent', [1,1,64], [1,1,128], '← hₜ', 'Processes future to past.'],
-        ['Concat Out', 'output', [1,1,256], [1,1,32], '[→h ; ←h]', 'Merges both contexts for prediction.']
-      ]),
-      buildSimpleModel('esn', 'Echo State Network', 2000, ERAS[0], 'Reservoir', 'Seq[T]', 'Large fixed random recurrent reservoir with trainable linear readout.', [
-        ['Input', 'input', null, [1,1,16], 'u(t)', 'Streaming signal.'],
-        ['Reservoir', 'recurrent', [1,1,16], [1,1,256], 'Fixed Sparse W', 'Projects input into rich dynamic echo state.'],
-        ['Readout', 'output', [1,1,256], [1,1,8], 'Trainable W_out', 'Fast ridge-regression output layer.']
-      ]),
-      buildSimpleModel('dbn', 'Deep Belief Network (DBN)', 2006, ERAS[0], 'Stacked RBM', '784-D', 'Greedy layer-wise pretrained stack of RBMs.', [
-        ['Visible', 'input', null, [1,1,784], '784', 'Input data vector.'],
-        ['RBM 1', 'autoencoder', [1,1,784], [1,1,500], 'Greedy Pretrain', 'First latent feature layer.'],
-        ['RBM 2', 'autoencoder', [1,1,500], [1,1,500], 'Greedy Pretrain', 'Second latent layer.'],
-        ['RBM 3', 'autoencoder', [1,1,500], [1,1,200], 'Greedy Pretrain', 'Top abstract representation.'],
-        ['Classifier', 'output', [1,1,200], [1,1,10], 'Fine-tuned', 'Supervised classification head.']
-      ]),
-      buildSimpleModel('dbm', 'Deep Boltzmann Machine', 2006, ERAS[0], 'Undirected', '784-D', 'Deep undirected energy-based generative model.', [
-        ['Visible v', 'input', null, [1,1,784], 'v', 'Observed units.'],
-        ['Hidden h¹', 'autoencoder', [1,1,784], [1,1,500], 'Bidirectional', 'Bottom-up and top-down connections.'],
-        ['Hidden h²', 'autoencoder', [1,1,500], [1,1,500], 'Bidirectional', 'Deep latent energy layer.'],
-        ['Output', 'output', [1,1,500], [1,1,784], 'Sample v̂', 'Generated sample.']
-      ]),
-      buildSimpleModel('deep-ae', 'Deep Autoencoder', 2007, ERAS[0], 'Symmetric', '784-D', 'Compresses input into a low-D bottleneck then reconstructs it.', [
-        ['Input x', 'input', null, [1,1,784], '784', 'Original input.'],
-        ['Enc 1', 'autoencoder', [1,1,784], [1,1,256], 'Dense + ReLU', 'Encodes to 256-D.'],
-        ['Bottleneck z', 'fc', [1,1,256], [1,1,32], 'Latent Code', 'Compact 32-D bottleneck.'],
-        ['Dec 1', 'upsample', [1,1,32], [1,1,256], 'Dense + ReLU', 'Expands back to 256-D.'],
-        ['Recon x̂', 'output', [1,1,256], [1,1,784], 'Sigmoid', 'Reconstructed input.']
-      ]),
-      buildSimpleModel('sdae', 'Stacked Denoising AE', 2009, ERAS[0], 'Robust AE', '784-D', 'Trained to reconstruct clean data from randomly corrupted input.', [
-        ['Corrupted x̃', 'input', null, [1,1,784], 'x + Noise', 'Masked/noisy input vector.'],
-        ['Enc 1', 'autoencoder', [1,1,784], [1,1,500], 'Denoise L1', 'Extracts robust features.'],
-        ['Enc 2', 'autoencoder', [1,1,500], [1,1,128], 'Denoise L2', 'Deep latent code.'],
-        ['Clean Out x̂', 'output', [1,1,128], [1,1,784], 'MSE Loss', 'Clean reconstructed output.']
-      ]),
-
-      // --- ERA 2: EARLY CNNs (1980–2013) ---
-      buildSimpleModel('early-lenet', 'Early LeNet', 1989, ERAS[1], '~10K', '16×16×1', 'Early backprop-trained convolutional zip-code recognizer.', [
-        ['Input', 'input', null, [16,16,1], '16×16×1', 'Grayscale digit.'],
-        ['H1 Conv', 'conv', [16,16,1], [8,8,12], '5×5, s=2', '12 feature maps.'],
-        ['H2 Conv', 'conv', [8,8,12], [4,4,12], '5×5, s=2', 'Subsampled conv maps.'],
-        ['H3 FC', 'fc', [4,4,12], [1,1,30], 'Dense', 'Hidden dense layer.'],
-        ['Output', 'output', [1,1,30], [1,1,10], 'Softmax', 'Digits 0–9.']
+      buildSimpleModel('vae', 'VAE (Variational AE)', 2013, ERAS[0], 'Probabilistic', '28×28×1', 'Encodes input into a smooth Gaussian latent distribution (μ, σ) then samples z to reconstruct.', [
+        ['Input Image', 'input', null, [28,28,1], '28×28×1', 'Input sample image.'],
+        ['Encoder', 'autoencoder', [28,28,1], [1,1,256], 'Conv/Dense + ReLU', 'Compresses image into hidden features.'],
+        ['Latent μ, σ', 'fc', [1,1,256], [1,1,16], 'z = μ + σ·ε', 'Learns mean and variance for smooth latent sampling.'],
+        ['Decoder', 'upsample', [1,1,16], [28,28,16], 'Deconv/Dense + ReLU', 'Expands sampled latent vector back to spatial grid.'],
+        ['Recon x̂', 'output', [28,28,16], [28,28,1], 'KL + Recon Loss', 'Generates reconstructed or novel image.']
       ]),
       buildSimpleModel('lenet-5', 'LeNet-5', 1998, ERAS[1], '60K', '32×32×1', 'Classic Conv → AvgPool → Conv → AvgPool → FC digit recognizer.', [
-        ['Input', 'input', null, [32,32,1], '32×32×1', 'Padded MNIST digit image.'],
+        ['Input', 'input', null, [32,32,1], '32×32×1', 'Padded digit image.'],
         ['C1 Conv', 'conv', [32,32,1], [28,28,6], '5×5, s=1', '6 edge/stroke feature maps.'],
         ['S2 Pool', 'pool', [28,28,6], [14,14,6], 'AvgPool 2×2', 'Halves spatial size.'],
         ['C3 Conv', 'conv', [14,14,6], [10,10,16], '5×5, s=1', '16 composite shape maps.'],
@@ -756,38 +1567,7 @@
         ['FC 7', 'fc', [1,1,4096], [1,1,4096], 'Dense + Dropout', '4,096 neurons.'],
         ['FC 8 Out', 'output', [1,1,4096], [1,1,1000], 'Softmax', '1,000 ImageNet classes.']
       ]),
-      buildSimpleModel('zfnet', 'ZFNet', 2013, ERAS[1], '62M', '224×224×3', 'Refined AlexNet with 7×7 stride-2 first layer.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Conv 1', 'conv', [224,224,3], [110,110,96], '7×7, s=2', 'Retains sharper low-level features.'],
-        ['Pool 1', 'pool', [110,110,96], [55,55,96], '3×3, s=2', 'Downsamples.'],
-        ['Conv 2', 'conv', [55,55,96], [26,26,256], '5×5, s=2', 'Mid-level textures.'],
-        ['Conv 3–5', 'conv', [13,13,256], [13,13,256], '3×3×3', 'Deep semantics.'],
-        ['FC 6–7', 'fc', [6,6,256], [1,1,4096], 'Dense', 'Classifier head.'],
-        ['Output', 'output', [1,1,4096], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('nin', 'Network in Network (NiN)', 2013, ERAS[1], '1.0M', '224×224×3', 'Introduced 1×1 convolutions (MLPConv) & Global Average Pooling.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['MLPConv 1', 'conv', [224,224,3], [55,55,96], '11×11 + 1×1×2', 'Micro-network per spatial patch.'],
-        ['MLPConv 2', 'conv', [27,27,96], [27,27,256], '5×5 + 1×1×2', 'Channel-wise non-linearity.'],
-        ['MLPConv 3', 'conv', [13,13,256], [13,13,1000], '3×3 + 1×1×2', 'Outputs 1,000 class feature maps.'],
-        ['Global AvgPool', 'output', [13,13,1000], [1,1,1000], 'GAP + Softmax', 'Eliminates giant FC layers entirely.']
-      ]),
-      buildSimpleModel('overfeat', 'OverFeat', 2013, ERAS[1], '145M', '231×231×3', 'Unified sliding-window CNN for classification, localization, and detection.', [
-        ['Input', 'input', null, [231,231,3], '231×231×3', 'Multi-scale pyramid image.'],
-        ['Conv 1–5', 'conv', [231,231,3], [12,12,1024], 'Multi-Scale', 'Shared convolutional feature extractor.'],
-        ['Conv FC', 'fc', [12,12,1024], [6,6,4096], 'Convolutional FC', 'Enables dense sliding-window inference.'],
-        ['Cls + BBox', 'output', [6,6,4096], [1,1,1004], 'Dual Head', 'Simultaneous class & bounding box output.']
-      ]),
-      buildSimpleModel('rcnn', 'R-CNN', 2013, ERAS[1], 'Region', '~2K Regions', 'Extracts CNN features from Selective Search region proposals.', [
-        ['Input + SS', 'input', null, [224,224,3], '2K Warped RoIs', 'Selective Search crops ~2,000 candidate boxes.'],
-        ['AlexNet CNN', 'conv', [224,224,3], [6,6,256], 'Shared Backbone', 'Runs forward pass per region proposal.'],
-        ['FC Features', 'fc', [6,6,256], [1,1,4096], '4096-D Vector', 'Rich per-region representation.'],
-        ['SVM + Reg', 'output', [1,1,4096], [1,1,24], 'Class + Box', 'Per-class SVM & bbox regression.']
-      ]),
-
-      // --- ERA 3: MAJOR CNN FAMILIES (2014–2016) ---
       buildVGG('vgg-11', 'VGG-11', [1,1,2,2,2], '132.9M'),
-      buildVGG('vgg-13', 'VGG-13', [2,2,2,2,2], '133.0M'),
       buildVGG('vgg-16', 'VGG-16', [2,2,3,3,3], '138.4M'),
       buildVGG('vgg-19', 'VGG-19', [2,2,4,4,4], '143.7M'),
       buildSimpleModel('inception-v1', 'GoogLeNet / Inception-v1', 2014, ERAS[2], '6.8M', '224×224×3', 'Parallel 1×1, 3×3, 5×5, and MaxPool branches concatenated along channels.', [
@@ -803,232 +1583,20 @@
         ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Global AvgPool', 'Outputs 1,000 ImageNet classes.']
       ]),
       buildUNetFamily('u-net', 'U-Net (2D)', 2015, ERAS[2], '31.0M', 'Conv'),
-      {
-        id: 'u-net-3d',
-        name: '3D U-Net (Volumetric)',
-        year: 2016,
-        era: ERAS[2],
-        params: '19.1M',
-        input: '64×64×64×1',
-        layout: 'unet',
-        summary: '3D volumetric Encoder–Decoder using 3×3×3 convolutions, 3D MaxPool, and 3D skip bridges for MRI/CT segmentation.',
-        layers: enrichLayerPipeline([
-          mkLayer('e1', '3D Enc 1', 'conv', [64,64,1], [64,64,64], '2× Conv3d(3×3×3)', 'Extracts 3D volumetric edges across X, Y, Z slices.', { uPos: [-7.5, 4.0] }),
-          mkLayer('e2', '3D Enc 2', 'conv', [32,32,64], [32,32,128], 'MaxPool3d + 2× Conv3d', 'Downsamples 3D volume height, width, and depth by 2.', { uPos: [-5.2, 2.0] }),
-          mkLayer('e3', '3D Enc 3', 'conv', [16,16,128], [16,16,256], 'MaxPool3d + 2× Conv3d', 'Captures 3D organ/tumor geometry across slices.', { uPos: [-3.0, 0.0] }),
-          mkLayer('bot', '3D Bottleneck', 'residual', [8,8,256], [8,8,512], '2× Conv3d(3×3×3)', 'Deepest 3D semantic voxel representation.', { uPos: [0.0, -3.2] }),
-          mkLayer('d3', '3D Dec 3', 'upsample', [8,8,512], [16,16,256], 'UpConv3d + Skip Concat', 'Upsamples 3D volume and merges 3D Enc 3 voxels.', { uPos: [3.2, 0.0], bridgeFrom: 'e3' }),
-          mkLayer('d2', '3D Dec 2', 'upsample', [16,16,256], [32,32,128], 'UpConv3d + Skip Concat', 'Upsamples and restores fine 3D boundaries.', { uPos: [5.4, 2.0], bridgeFrom: 'e2' }),
-          mkLayer('d1', '3D Dec 1', 'upsample', [32,32,128], [64,64,64], 'UpConv3d + Skip Concat', 'Restores original 64×64×64 voxel grid.', { uPos: [7.6, 4.0], bridgeFrom: 'e1' }),
-          mkLayer('out', '3D Mask 1×1×1', 'output', [64,64,64], [64,64,3], 'Conv3d(1×1×1) + Softmax', 'Outputs per-voxel 3D segmentation labels.', { uPos: [10.0, 4.0] })
-        ])
-      },
-      buildSimpleModel('vae', 'VAE (Variational AE)', 2013, ERAS[0], 'Probabilistic', '28×28×1', 'Encodes input into a smooth Gaussian latent distribution (μ, σ) then samples z to reconstruct.', [
-        ['Input Image', 'input', null, [28,28,1], '28×28×1', 'Input sample image.'],
-        ['Encoder', 'autoencoder', [28,28,1], [1,1,256], 'Conv/Dense + ReLU', 'Compresses image into hidden features.'],
-        ['Latent μ, σ', 'fc', [1,1,256], [1,1,16], 'Reparam: z = μ + σ·ε', 'Learns mean and variance for smooth latent sampling.'],
-        ['Decoder', 'upsample', [1,1,16], [28,28,16], 'Deconv/Dense + ReLU', 'Expands sampled latent vector back to spatial grid.'],
-        ['Recon x̂', 'output', [28,28,16], [28,28,1], 'KL + Recon Loss', 'Generates reconstructed or novel image.']
-      ]),
-      buildSimpleModel('fcn', 'FCN (Fully Conv Net)', 2015, ERAS[2], '134M', '512×512×3', 'Replaced dense FC layers with 1×1 convs & transposed upsampling for pixel segmentation.', [
-        ['Input', 'input', null, [512,512,3], '512×512×3', 'Full-res image.'],
-        ['Conv Encoder', 'conv', [512,512,3], [16,16,512], 'VGG Backbone', 'Downsamples 32×.'],
-        ['1×1 Score Map', 'conv', [16,16,512], [16,16,21], '1×1 Conv', 'Per-class heatmaps.'],
-        ['Deconv Up 32×', 'upsample', [16,16,21], [512,512,21], 'ConvTranspose2d', 'Restores dense pixel mask.'],
-        ['Pixel Mask', 'output', [512,512,21], [512,512,21], 'Argmax', 'Per-pixel class labels.']
-      ]),
-      buildSimpleModel('faster-rcnn', 'Faster R-CNN', 2015, ERAS[2], '41.5M', '800×800×3', 'Added a learnable Region Proposal Network (RPN) directly on shared CNN feature maps.', [
-        ['Input Image', 'input', null, [800,800,3], '800×800×3', 'Object detection image.'],
-        ['Backbone CNN', 'conv', [800,800,3], [50,50,512], 'ResNet/VGG', 'Shared dense feature map.'],
-        ['RPN', 'inception', [50,50,512], [50,50,256], 'Anchor Boxes', 'Proposes candidate object regions.'],
-        ['RoI Pooling', 'pool', [50,50,512], [7,7,512], 'Fixed 7×7 Grid', 'Extracts uniform features per proposal.'],
-        ['Cls + BBox', 'output', [7,7,512], [1,1,84], 'Dual Head', 'Class probabilities + refined box coords.']
-      ]),
       buildResNet('resnet-18', 'ResNet-18', [2,2,2,2], false, '11.7M'),
       buildResNet('resnet-34', 'ResNet-34', [3,4,6,3], false, '21.8M'),
       buildResNet('resnet-50', 'ResNet-50', [3,4,6,3], true, '25.6M'),
       buildResNet('resnet-101', 'ResNet-101', [3,4,23,3], true, '44.5M'),
       buildResNet('resnet-152', 'ResNet-152', [3,8,36,3], true, '60.2M'),
-      buildSimpleModel('inception-v4', 'Inception-v4', 2016, ERAS[2], '42.7M', '299×299×3', 'Cleaner, uniform Inception architecture with dedicated Reduction blocks.', [
-        ['Input', 'input', null, [299,299,3], '299×299×3', 'High-res RGB input.'],
-        ['Stem', 'conv', [299,299,3], [35,35,384], 'Uniform Stem', 'Clean downsampling.'],
-        ['Inception-A (×4)', 'inception', [35,35,384], [35,35,384], 'Multi-Branch', '35×35 stage.'],
-        ['Inception-B (×7)', 'inception', [17,17,1024], [17,17,1024], '1×7 / 7×1', '17×17 stage.'],
-        ['Inception-C (×3)', 'inception', [8,8,1536], [8,8,1536], '1×3 / 3×1', '8×8 stage.'],
-        ['GAP + Softmax', 'output', [8,8,1536], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('inception-resnet-v1', 'Inception-ResNet-v1', 2016, ERAS[2], '24M', '299×299×3', 'Hybrid combining Inception multi-branch filters with ResNet residual additions.', [
-        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
-        ['Stem', 'conv', [299,299,3], [35,35,256], 'Stem', 'Initial convs.'],
-        ['IncRes-A (×5)', 'residual', [35,35,256], [35,35,256], 'Multi+Skip', 'Residual Inception A.', { skipFrom: 'l_1' }],
-        ['IncRes-B (×10)', 'residual', [17,17,896], [17,17,896], 'Multi+Skip', 'Residual Inception B.', { skipFrom: 'l_2' }],
-        ['IncRes-C (×5)', 'residual', [8,8,1792], [8,8,1792], 'Multi+Skip', 'Residual Inception C.', { skipFrom: 'l_3' }],
-        ['GAP + Softmax', 'output', [8,8,1792], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('inception-resnet-v2', 'Inception-ResNet-v2', 2016, ERAS[2], '55.8M', '299×299×3', 'Heavier high-accuracy hybrid combining Inception-v4 stem with residual scaling.', [
-        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
-        ['Inc-v4 Stem', 'conv', [299,299,3], [35,35,384], 'Rich Stem', 'High-capacity stem.'],
-        ['IncRes-A (×5)', 'residual', [35,35,384], [35,35,384], 'Multi+Skip', 'Scaled residual A.', { skipFrom: 'l_1' }],
-        ['IncRes-B (×10)', 'residual', [17,17,1152], [17,17,1152], 'Multi+Skip', 'Scaled residual B.', { skipFrom: 'l_2' }],
-        ['IncRes-C (×5)', 'residual', [8,8,2048], [8,8,2048], 'Multi+Skip', 'Scaled residual C.', { skipFrom: 'l_3' }],
-        ['GAP + Softmax', 'output', [8,8,2048], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('xception', 'Xception', 2016, ERAS[2], '22.9M', '299×299×3', 'Extreme Inception using depthwise separable convolutions + residual skips.', [
-        ['Input', 'input', null, [299,299,3], '299×299×3', 'RGB image.'],
-        ['Entry Flow', 'conv', [299,299,3], [19,19,728], 'SepConv 3×3', 'Decouples spatial and channel correlations.'],
-        ['Middle Flow (×8)', 'residual', [19,19,728], [19,19,728], '8× SepConv+Skip', 'Refines deep semantics.', { skipFrom: 'l_1' }],
-        ['Exit Flow', 'residual', [19,19,728], [10,10,2048], 'SepConv 2048', 'Expands to 2,048 channels.', { skipFrom: 'l_2' }],
-        ['GAP + Softmax', 'output', [10,10,2048], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildResNet('resnext-50', 'ResNeXt-50', [3,4,6,3], true, '25.0M', 1, false, true),
-      buildResNet('wide-resnet', 'Wide ResNet-50-2', [3,4,6,3], true, '68.9M', 2, false, false),
       buildDenseNet('densenet-121', 'DenseNet-121', [6,12,24,16], '8.0M', 32),
       buildDenseNet('densenet-169', 'DenseNet-169', [6,12,32,32], '14.1M', 32),
-      buildDenseNet('densenet-201', 'DenseNet-201', [6,12,48,32], '20.0M', 32),
-      buildSimpleModel('squeezenet', 'SqueezeNet', 2016, ERAS[2], '1.2M', '224×224×3', 'AlexNet accuracy with 50× fewer params using Fire modules.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Conv1 + Pool', 'conv', [224,224,3], [55,55,96], '7×7/s2', 'Initial stem.'],
-        ['Fire 2–4', 'inception', [55,55,96], [55,55,256], '1×1→1×1/3×3', 'Squeeze + Expand.'],
-        ['Fire 5–8', 'inception', [27,27,256], [27,27,512], '1×1→1×1/3×3', 'Mid-network Fire modules.'],
-        ['Conv10 + GAP', 'output', [13,13,512], [1,1,1000], '1×1 Conv', 'No FC layers; under 5 MB.']
-      ]),
-      buildSimpleModel('enet', 'ENet', 2016, ERAS[2], '0.4M', '512×512×3', 'Ultra-fast real-time semantic segmentation network.', [
-        ['Input', 'input', null, [512,512,3], '512×512×3', 'Camera frame.'],
-        ['Initial Block', 'conv', [512,512,3], [256,256,16], 'Conv + Pool', 'Early downsample.'],
-        ['Bottleneck 1–3', 'residual', [128,128,64], [64,64,128], 'Dilated/Asym', 'Large receptive field cheaply.', { skipFrom: 'l_1' }],
-        ['Decoder Up', 'upsample', [64,64,128], [512,512,16], 'MaxUnpool', 'Uses saved pooling indices.'],
-        ['Mask Out', 'output', [512,512,16], [512,512,19], '1×1 Conv', 'Real-time pixel segmentation.']
-      ]),
-
-      // --- ERA 4: ADVANCED CNNs & EFFICIENTNET (2017–2019) ---
-      buildSimpleModel('mobilenet-v1', 'MobileNet-v1', 2017, ERAS[3], '4.2M', '224×224×3', 'Introduced depthwise separable convolutions for mobile AI.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Conv Stem', 'conv', [224,224,3], [112,112,32], '3×3/s2', 'Standard stem.'],
-        ['DW-Sep 1–5', 'mbconv', [112,112,32], [28,28,256], 'DW + PW', '8–9× fewer FLOPs than standard 3×3.'],
-        ['DW-Sep 6–13', 'mbconv', [28,28,256], [7,7,1024], 'DW + PW', 'Deep mobile feature maps.'],
-        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('nasnet-mobile', 'NASNet-Mobile', 2017, ERAS[3], '5.3M', '224×224×3', 'Architecture discovered automatically by Reinforcement Learning.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stem', 'conv', [224,224,3], [56,56,32], '3×3/s2', 'Initial stem.'],
-        ['Normal Cells', 'inception', [56,56,32], [28,28,128], 'RL-Searched', 'Repeated optimal cell motif.'],
-        ['Reduction Cells', 'pool', [28,28,128], [7,7,1056], 'RL-Searched', 'Downsamples spatial maps.'],
-        ['GAP + Softmax', 'output', [7,7,1056], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
       buildResNet('se-resnet-50', 'SE-ResNet-50', [3,4,6,3], true, '28.1M', 1, true, false),
-      buildResNet('resnext-101', 'ResNeXt-101', [3,4,23,3], true, '88.8M', 1, false, true),
-      buildSimpleModel('darknet-19', 'Darknet-19', 2017, ERAS[3], '20.8M', '224×224×3', 'Fast backbone of YOLOv2 combining 3×3 convs and 1×1 bottlenecks.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stage 1–3', 'conv', [224,224,3], [28,28,256], '3×3 + 1×1', 'Alternating compression convs.'],
-        ['Stage 4–5', 'conv', [28,28,256], [7,7,1024], '3×3 + 1×1', 'High-speed detection features.'],
-        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], '1×1 Conv', 'Fast classification head.']
-      ]),
-      buildSimpleModel('shufflenet-v1', 'ShuffleNet-v1', 2017, ERAS[3], '1.4M', '224×224×3', 'Pointwise group convolutions + Channel Shuffle.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stem', 'conv', [224,224,3], [56,56,24], '3×3/s2', 'Lightweight stem.'],
-        ['Shuffle Stage 2–4', 'mbconv', [56,56,24], [7,7,960], 'GConv + Shuffle', 'Permutes channels across groups.'],
-        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', 'Ultra-fast edge inference.']
-      ]),
-      buildSimpleModel('mobilenet-v2', 'MobileNet-v2', 2018, ERAS[3], '3.5M', '224×224×3', 'Inverted residuals & linear bottlenecks.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Conv Stem', 'conv', [224,224,3], [112,112,32], '3×3/s2', 'Stem layer.'],
-        ['InvRes 1–4', 'mbconv', [112,112,32], [28,28,64], 'Expand 6×', 'Narrow→Wide→Narrow residual.', { skipFrom: 'l_1' }],
-        ['InvRes 5–7', 'mbconv', [28,28,64], [7,7,320], 'Expand 6×', 'Linear bottleneck projection.', { skipFrom: 'l_2' }],
-        ['1×1 + GAP', 'output', [7,7,320], [1,1,1000], '1280-D → 1000', 'Only 3.5M parameters.']
-      ], 'resnet'),
-      buildSimpleModel('shufflenet-v2', 'ShuffleNet-v2', 2018, ERAS[3], '2.3M', '224×224×3', 'Memory-access-cost (MAC) optimized channel splitting.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stem', 'conv', [224,224,3], [56,56,24], '3×3/s2', 'Stem.'],
-        ['Split+Shuffle', 'mbconv', [56,56,24], [7,7,1024], 'Channel Split', 'Fastest real-world mobile latency.'],
-        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('mnasnet', 'MnasNet', 2018, ERAS[3], '4.4M', '224×224×3', 'Hardware-aware NAS directly optimizing phone latency.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['MBConv (SE)', 'mbconv', [112,112,32], [7,7,320], '3×3 / 5×5', 'Mixed kernel mobile blocks.'],
-        ['GAP + Softmax', 'output', [7,7,320], [1,1,1000], 'Softmax', 'Latency-optimal head.']
-      ]),
-      // COMPLETE EFFICIENTNET B0 -> B7 (ALL UNROLLED!)
       buildEfficientNet('efficientnet-b0', 'EfficientNet-B0', 224, [1,2,2,3,3,4,1], 1.0, '5.3M'),
-      buildEfficientNet('efficientnet-b1', 'EfficientNet-B1', 240, [2,3,3,4,4,5,2], 1.0, '7.8M'),
-      buildEfficientNet('efficientnet-b2', 'EfficientNet-B2', 260, [2,3,3,4,4,5,2], 1.1, '9.1M'),
-      buildEfficientNet('efficientnet-b3', 'EfficientNet-B3', 300, [2,3,3,5,5,6,2], 1.2, '12.2M'),
       buildEfficientNet('efficientnet-b4', 'EfficientNet-B4', 380, [2,4,4,6,6,8,2], 1.4, '19.3M'),
-      buildEfficientNet('efficientnet-b5', 'EfficientNet-B5', 456, [3,5,5,7,7,9,3], 1.6, '30.4M'),
-      buildEfficientNet('efficientnet-b6', 'EfficientNet-B6', 528, [3,6,6,8,8,11,3], 1.8, '43.0M'),
       buildEfficientNet('efficientnet-b7', 'EfficientNet-B7', 600, [4,7,7,10,10,13,4], 2.0, '66.3M'),
-      buildSimpleModel('res2net', 'Res2Net', 2019, ERAS[3], '25.7M', '224×224×3', 'Hierarchical multi-scale residual connections within a single block.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Hierarchical S2', 'residual', [56,56,64], [56,56,256], '4 Sub-scales', 'Multi-scale within one block.', { skipFrom: 'l_0' }],
-        ['Hierarchical S3–5', 'residual', [56,56,256], [7,7,2048], 'Cascaded 3×3', 'Stronger receptive field diversity.', { skipFrom: 'l_1' }],
-        ['GAP + Softmax', 'output', [7,7,2048], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('hrnet-w32', 'HRNet-W32', 2019, ERAS[3], '29.3M', '256×256×3', 'Maintains high-resolution representations in parallel throughout the entire network.', [
-        ['Input', 'input', null, [256,256,3], '256×256×3', 'RGB image.'],
-        ['High-Res Stream', 'conv', [64,64,32], [64,64,32], 'Parallel 64×64', 'Never loses crisp spatial detail.'],
-        ['Med-Res Stream', 'conv', [32,32,64], [32,32,64], 'Parallel 32×32', 'Repeated multi-scale fusion.'],
-        ['Low-Res Stream', 'conv', [16,16,128], [16,16,128], 'Parallel 16×16', 'Semantic context stream.'],
-        ['Fused Out', 'output', [64,64,32], [64,64,17], 'Keypoints/Mask', 'Ideal for pose estimation.']
-      ]),
-      buildSimpleModel('cspnet', 'CSPNet', 2019, ERAS[3], 'YOLO Base', '416×416×3', 'Cross-Stage Partial splits feature maps to cut duplicate gradients.', [
-        ['Input', 'input', null, [416,416,3], '416×416×3', 'Detection image.'],
-        ['Split Part A', 'conv', [208,208,64], [208,208,32], 'Dense Block', 'Processed through heavy layers.'],
-        ['Split Part B', 'residual', [208,208,64], [208,208,32], 'Direct Bypass', 'Bypasses directly to transition.', { skipFrom: 'l_0' }],
-        ['Merge + Head', 'output', [13,13,512], [13,13,255], 'Concat', 'Reduces compute by 20%.']
-      ], 'resnet'),
-
-      // --- ERA 5: MODERN CNNs, ViTs, FOUNDATION & STATE-SPACE (2020–2026) ---
-      buildSimpleModel('nfnet', 'NFNet', 2020, ERAS[4], '71M', '224×224×3', 'Normalization-Free ResNet using Adaptive Gradient Clipping (AGC).', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['WS-Conv Stem', 'conv', [224,224,3], [56,56,128], 'No BatchNorm', 'Scaled Weight Standardization.'],
-        ['NF Residual S2–5', 'residual', [56,56,128], [7,7,3072], 'AGC + Skip', 'Trains faster without BN.', { skipFrom: 'l_1' }],
-        ['GAP + Softmax', 'output', [7,7,3072], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('regnety', 'RegNetY', 2020, ERAS[4], '30M', '224×224×3', 'Linearly parameterized width/depth design space + Squeeze-and-Excitation.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Quantized Stages', 'residual', [56,56,64], [7,7,1024], 'Grouped + SE', 'Simple, reproducible CNN family.', { skipFrom: 'l_0' }],
-        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('ghostnet', 'GhostNet', 2020, ERAS[4], '5.2M', '224×224×3', 'Generates extra "ghost" feature maps using cheap linear operations.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Ghost Modules', 'mbconv', [112,112,16], [7,7,960], 'Cheap Linear', 'Cuts FLOPs nearly in half.'],
-        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', 'Efficient edge head.']
-      ]),
       buildViT('vit-base', 'ViT-Base/16', 12, 768, 12, '86.6M', 2020, ERAS[4]),
       buildViT('vit-large', 'ViT-Large/16', 24, 1024, 16, '304M', 2020, ERAS[4]),
-      buildViT('vit-huge', 'ViT-Huge/14', 32, 1280, 16, '632M', 2020, ERAS[4]),
       buildEfficientNet('efficientnetv2-s', 'EfficientNetV2-S', 300, [2,4,4,6,9,15,1], 1.0, '21.5M', true),
-      buildEfficientNet('efficientnetv2-m', 'EfficientNetV2-M', 384, [3,5,5,7,14,18,5], 1.2, '54.1M', true),
-      buildEfficientNet('efficientnetv2-l', 'EfficientNetV2-L', 480, [4,7,7,10,19,25,7], 1.4, '118.5M', true),
-      buildSimpleModel('repvgg', 'RepVGG', 2021, ERAS[4], '25M', '224×224×3', 'Multi-branch during training, mathematically re-parameterized to pure 3×3 stack at inference.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Train Branch', 'inception', [56,56,64], [56,56,64], '3×3 + 1×1 + Id', 'Rich training topology.'],
-        ['Fused 3×3', 'conv', [56,56,64], [7,7,512], 'Pure 3×3 Stack', 'Blazing-fast GPU inference.'],
-        ['GAP + Softmax', 'output', [7,7,512], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('mobilenet-v3', 'MobileNet-v3 Large', 2021, ERAS[4], '5.4M', '224×224×3', 'NAS + Hard-Swish + Squeeze-and-Excitation mobile backbone.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['H-Swish MBConv', 'mbconv', [112,112,16], [7,7,960], 'SE + H-Swish', 'Optimized mobile blocks.'],
-        ['GAP + Softmax', 'output', [7,7,960], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('convmixer', 'ConvMixer', 2021, ERAS[4], '21M', '224×224×3', 'Shows patch embeddings + pure depthwise/pointwise convs rival ViT.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Patch Embed', 'conv', [224,224,3], [32,32,768], '7×7 / s7', 'Isotropic patches.'],
-        ['ConvMixer (×8)', 'residual', [32,32,768], [32,32,768], 'DW 9×9 + PW', 'Mixes spatial & channel.', { skipFrom: 'l_1' }],
-        ['GAP + Softmax', 'output', [32,32,768], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildViT('deit-base', 'DeiT-Base', 12, 768, 12, '86M', 2021, ERAS[4], 'Includes distillation token for training on ImageNet-1K only.'),
-      buildSimpleModel('swin-t', 'Swin-T', 2021, ERAS[4], '28.3M', '224×224×3', 'Hierarchical shifted-window Transformer (linear complexity).', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Patch Partition', 'transformer', [224,224,3], [56,56,96], '4×4/s4', 'Fine token grid.'],
-        ['Stage 1–2', 'transformer', [56,56,96], [28,28,192], 'SW-MSA', 'Shifted window attention.'],
-        ['Stage 3–4', 'transformer', [28,28,192], [7,7,768], 'Patch Merge', 'Hierarchical pyramid.'],
-        ['GAP + Softmax', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('swin-b', 'Swin-B', 2021, ERAS[4], '88M', '224×224×3', 'Wider base Swin Transformer with 128 initial channel dim.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stage 1–4', 'transformer', [56,56,128], [7,7,1024], 'SW-MSA (2-2-18-2)', 'Deep shifted-window stack.'],
-        ['GAP + Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
       buildUNetFamily('swin-unet', 'Swin-Unet', 2021, ERAS[4], '27M', 'Swin'),
       buildUNetFamily('transunet', 'TransUNet', 2021, ERAS[4], '105M', 'Trans'),
       buildSimpleModel('convnext-tiny', 'ConvNeXt-Tiny', 2022, ERAS[4], '28.6M', '224×224×3', 'Modernized ResNet with 7×7 DWConv, LayerNorm, GELU.', [
@@ -1037,67 +1605,12 @@
         ['Stage 1–4', 'residual', [56,56,96], [7,7,768], 'DW 7×7 + LN + GELU', 'Matches Swin-T.', { skipFrom: 'l_1' }],
         ['GAP + Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
       ], 'resnet'),
-      buildSimpleModel('convnext-base', 'ConvNeXt-Base', 2022, ERAS[4], '89M', '224×224×3', 'Scaled ConvNeXt matching Swin-B capacity.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Stage 1–4', 'residual', [56,56,128], [7,7,1024], 'DW 7×7 (3-3-27-3)', 'High-capacity modern CNN.', { skipFrom: 'l_0' }],
-        ['GAP + Head', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('convnext-v2', 'ConvNeXt V2', 2022, ERAS[4], '89M', '224×224×3', 'Adds Global Response Normalization (GRN) + Masked Autoencoder pretraining.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['GRN ConvNeXt', 'residual', [56,56,128], [7,7,1024], 'FCMAE + GRN', 'Boosts inter-channel competition.', { skipFrom: 'l_0' }],
-        ['Head', 'output', [7,7,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ], 'resnet'),
-      buildSimpleModel('maxvit-b', 'MaxViT-B', 2022, ERAS[4], '120M', '224×224×3', 'Multi-Axis Vision Transformer combining MBConv + Block + Grid Attention.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['MBConv + Attn', 'transformer', [56,56,96], [7,7,768], 'Local + Global', 'Linear-time global interaction.'],
-        ['Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('swin-v2', 'Swin V2', 2022, ERAS[4], '88M', '256×256×3', 'Cosine attention & log-spaced relative position bias for 3B-param scaling.', [
-        ['Input', 'input', null, [256,256,3], '256×256×3', 'High-res image.'],
-        ['Cosine SW-MSA', 'transformer', [64,64,128], [8,8,1024], 'Log-Spaced RPB', 'Stable ultra-large training.'],
-        ['Head', 'output', [8,8,1024], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('mae', 'MAE (Masked Autoencoder)', 2022, ERAS[4], '304M', '224×224×3', 'Masks 75% of image patches; asymmetric ViT encoder + lightweight decoder.', [
-        ['25% Visible', 'input', null, [14,14,768], '49 Tokens', 'Drops 75% of patches.'],
-        ['ViT Encoder', 'transformer', [14,14,768], [14,14,1024], 'Heavy Enc', 'Learns rich semantics from partial views.'],
-        ['+ Mask Tokens', 'upsample', [14,14,1024], [14,14,512], 'Light Dec', 'Reconstructs missing 75% pixels.'],
-        ['Recon Out', 'output', [14,14,512], [224,224,3], 'MSE Loss', 'Self-supervised pretraining target.']
-      ]),
-      buildSimpleModel('mobilevit', 'MobileViT', 2022, ERAS[4], '5.6M', '256×256×3', 'Lightweight hybrid merging MobileNetv2 MBConv with global Transformer blocks.', [
-        ['Input', 'input', null, [256,256,3], '256×256×3', 'Mobile frame.'],
-        ['MV2 Stages', 'mbconv', [128,128,32], [32,32,64], 'Inverted Res', 'Local spatial features.'],
-        ['MobileViT Blk', 'transformer', [32,32,64], [8,8,640], 'Global Attn', 'Compact global context.'],
-        ['Softmax', 'output', [8,8,640], [1,1,1000], 'Softmax', 'Fast phone inference.']
-      ]),
-      buildSimpleModel('internimage', 'InternImage', 2023, ERAS[4], '97M', '224×224×3', 'Large-scale CNN backbone built on Deformable Convolution v3 (DCNv3).', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['DCNv3 Stages', 'conv', [56,56,112], [7,7,896], 'Deformable', 'Adaptive dynamic receptive fields.'],
-        ['Head', 'output', [7,7,896], [1,1,1000], 'Softmax', 'Top detection/seg backbone.']
-      ]),
-      buildSimpleModel('efficientvit', 'EfficientViT', 2023, ERAS[4], '24M', '224×224×3', 'ReLU linear multi-scale attention for real-time high-res vision.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Linear MSA', 'transformer', [56,56,64], [7,7,512], 'O(N) Attention', 'Eliminates expensive Softmax matrix.'],
-        ['Head', 'output', [7,7,512], [1,1,1000], 'Softmax', 'Ultra-fast GPU/edge speed.']
-      ]),
-      buildViT('dinov2', 'DINOv2 (ViT-L/14)', 24, 1024, 16, '304M', 2023, ERAS[4], 'Self-supervised visual foundation model with zero text labels.'),
-      buildSimpleModel('sam', 'SAM (Segment Anything)', 2023, ERAS[4], '636M', '1024×1024×3', 'Promptable foundation model: ViT-H image encoder + Prompt encoder + Mask decoder.', [
-        ['Image 1024', 'input', null, [1024,1024,3], '1024×1024×3', 'High-res image.'],
-        ['ViT-H Encoder', 'transformer', [64,64,1280], [64,64,256], 'Heavy Enc', 'One-time image embedding.'],
-        ['Prompt Enc', 'fc', [1,1,256], [1,1,256], 'Points/Boxes', 'Encodes user click/box prompts.'],
-        ['Mask Decoder', 'upsample', [64,64,256], [256,256,3], 'Cross-Attn', 'Real-time 3-mask output.'],
-        ['Final Mask', 'output', [256,256,3], [1024,1024,1], 'Prompted', 'Zero-shot segmentation.']
-      ]),
-      buildSimpleModel('segformer', 'SegFormer', 2023, ERAS[4], '27M', '512×512×3', 'Hierarchical MiT Transformer encoder + ultra-lightweight All-MLP decoder.', [
-        ['Input', 'input', null, [512,512,3], '512×512×3', 'Scene image.'],
-        ['MiT Encoder', 'transformer', [128,128,64], [16,16,512], '4-Scale', 'No positional encoding needed.'],
-        ['All-MLP Dec', 'upsample', [16,16,512], [128,128,256], 'Fuse Scales', 'Simple MLP merges pyramid.'],
-        ['Mask Out', 'output', [128,128,256], [512,512,19], 'Pixel Mask', 'Semantic segmentation.']
-      ]),
-      buildSimpleModel('rt-detr', 'RT-DETR', 2023, ERAS[4], '42M', '640×640×3', 'First real-time end-to-end Vision Transformer object detector (beats YOLO).', [
-        ['Input', 'input', null, [640,640,3], '640×640×3', 'Frame input.'],
-        ['Hybrid Enc', 'conv', [80,80,256], [20,20,256], 'AIFI + CCFM', 'Intra-scale attention + cross-scale fusion.'],
-        ['IoU Query Sel', 'transformer', [20,20,256], [1,1,300], '300 Queries', 'Decoder without NMS post-processing.'],
-        ['BBox + Class', 'output', [1,1,300], [1,1,80], 'End-to-End', 'Real-time detection.']
+      buildSimpleModel('sam-2', 'SAM 2', 2024, ERAS[4], '224M', '1024×1024×3', 'Streaming memory bank for promptable image AND video segmentation.', [
+        ['Video Frame', 'input', null, [1024,1024,3], 'Frame[t]', 'Streaming video input.'],
+        ['Hiera Encoder', 'transformer', [64,64,768], [64,64,256], 'Hierarchical', 'Fast multi-scale features.'],
+        ['Memory Bank', 'ssm', [64,64,256], [64,64,256], 'Cross-Frame Attn', 'Tracks objects across time.'],
+        ['Mask Decoder', 'upsample', [64,64,256], [256,256,3], 'Prompted', 'Real-time video masks.'],
+        ['Output Mask', 'output', [256,256,3], [1024,1024,1], 'Tracked', 'Zero-shot video seg.']
       ]),
       buildSimpleModel('vision-mamba', 'Vision Mamba (Vim)', 2024, ERAS[4], '26M', '224×224×3', 'Pure bidirectional State-Space Model (SSM) for vision with linear O(N) scaling.', [
         ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
@@ -1107,32 +1620,6 @@
         ['Bi-SSM Block 3', 'ssm', [14,14,384], [14,14,384], 'Fwd+Bwd Scan', 'Captures long-range context.', { skipFrom: 'l_3' }],
         ['Head', 'output', [14,14,384], [1,1,1000], 'Softmax', '1,000 classes.']
       ], 'resnet'),
-      buildSimpleModel('vmamba', 'VMamba', 2024, ERAS[4], '30M', '224×224×3', '2D Cross-Scan Module (CSM) traverses images in 4 directions with Mamba SSM.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['4-Way SS2D', 'ssm', [56,56,96], [7,7,768], '4-Dir Cross-Scan', '2D spatial awareness in O(N).'],
-        ['GAP + Head', 'output', [7,7,768], [1,1,1000], 'Softmax', '1,000 classes.']
-      ]),
-      buildSimpleModel('mambavision', 'MambaVision', 2024, ERAS[4], '50M', '224×224×3', 'Hybrid CNN + Mamba SSM + Self-Attention in late stages.', [
-        ['Input', 'input', null, [224,224,3], '224×224×3', 'RGB image.'],
-        ['Conv Stages 1–2', 'conv', [56,56,128], [28,28,256], 'Fast Conv', 'Local texture extraction.'],
-        ['Mamba Stage 3', 'ssm', [28,28,256], [14,14,512], 'SSM Scan', 'Efficient long-range mixing.'],
-        ['Attn Stage 4', 'transformer', [14,14,512], [7,7,1024], 'MHSA', 'Global reasoning head.'],
-        ['Softmax', 'output', [7,7,1024], [1,1,1000], 'Softmax', 'Top ImageNet throughput.']
-      ]),
-      buildSimpleModel('sam-2', 'SAM 2', 2024, ERAS[4], '224M', '1024×1024×3', 'Adds streaming memory bank for promptable image AND video segmentation.', [
-        ['Video Frame', 'input', null, [1024,1024,3], 'Frame[t]', 'Streaming video input.'],
-        ['Hiera Encoder', 'transformer', [64,64,768], [64,64,256], 'Hierarchical', 'Fast multi-scale features.'],
-        ['Memory Bank', 'ssm', [64,64,256], [64,64,256], 'Cross-Frame Attn', 'Tracks objects across time.'],
-        ['Mask Decoder', 'upsample', [64,64,256], [256,256,3], 'Prompted', 'Real-time video masks.'],
-        ['Output Mask', 'output', [256,256,3], [1024,1024,1], 'Tracked', 'Zero-shot video seg.']
-      ]),
-      buildSimpleModel('depth-anything-v2', 'Depth Anything V2', 2024, ERAS[4], '335M', '518×518×3', 'Monocular depth foundation model powered by DINOv2 + synthetic pretraining.', [
-        ['Input Image', 'input', null, [518,518,3], '518×518×3', 'Single RGB photo.'],
-        ['DINOv2 Backbone', 'transformer', [37,37,1024], [37,37,1024], 'ViT-L', 'Dense semantic depth cues.'],
-        ['DPT Decoder', 'upsample', [37,37,1024], [518,518,1], 'Multi-Scale Fuse', 'Fine-grained depth map.'],
-        ['Depth Output', 'output', [518,518,1], [518,518,1], 'Metric/Relative', 'Sharp 3D depth prediction.']
-      ]),
-      buildViT('dinov3', 'DINOv3 (2025)', 24, 1024, 16, 'Foundation', 2025, ERAS[4], 'Next-generation self-supervised visual foundation model.'),
       buildSimpleModel('sam-3', 'SAM 3 (2025)', 2025, ERAS[4], 'Foundation', '1024×1024×3', 'Next-generation promptable multimodal segmentation foundation model.', [
         ['Input + Prompt', 'input', null, [1024,1024,3], 'Image/Video/Text', 'Multimodal concept prompt.'],
         ['Backbone Enc', 'transformer', [64,64,1024], [64,64,256], 'Unified ViT', 'Open-vocab visual features.'],
@@ -1143,9 +1630,9 @@
     ];
 
     // =========================================================================
-    // 4. APPLICATION STATE & THREE.JS SETUP
+    // 5. THREE.JS SCENE & INTERACTION
     // =========================================================================
-    let currentModel = MODEL_LIBRARY.find(m => m.id === 'vgg-16');
+    let currentModel = MODEL_LIBRARY.find(m => m.id === 'vgg-16') || MODEL_LIBRARY[0];
     let selectedIdx = -1;
     let labelsVisible = true;
     let skipsVisible = true;
@@ -1155,12 +1642,24 @@
 
     let scene, camera, renderer, controls, modelGroup, skipGroup, labelGroup, pulseMesh;
     let layerMeshes = [];
-    let raycaster = new THREE.Raycaster();
-    let pointer = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
     let targetCamPos = null;
     let targetControlsTarget = null;
-    let defaultCamPos = new THREE.Vector3(16, 10, 26);
-    let defaultTarget = new THREE.Vector3(0, 0, 0);
+    const defaultCamPos = new THREE.Vector3(16, 10, 26);
+    const defaultTarget = new THREE.Vector3(0, 0, 0);
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+      }
+    }
 
     function initScene() {
       const container = document.getElementById('canvas-container');
@@ -1172,7 +1671,10 @@
       camera.position.set(16, 10, 28);
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      const rw = mathDockedSide ? Math.floor(window.innerWidth * 0.5) : window.innerWidth;
+        camera.aspect = rw / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(rw, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1185,15 +1687,12 @@
       controls.minDistance = 4;
       controls.addEventListener('start', () => { targetCamPos = null; targetControlsTarget = null; });
 
-      // Clean studio lighting
-      scene.add(new THREE.AmbientLight(0xFFFFFF, 0.76));
-      const dir = new THREE.DirectionalLight(0xFFFFFF, 0.72);
+      scene.add(new THREE.AmbientLight(0xFFFFFF, 0.80));
+      const dir = new THREE.DirectionalLight(0xFFFFFF, 0.68);
       dir.position.set(22, 34, 24);
       dir.castShadow = true;
-      dir.shadow.mapSize.set(2048, 2048);
       scene.add(dir);
-
-      const fill = new THREE.DirectionalLight(0xDBEAFE, 0.34);
+      const fill = new THREE.DirectionalLight(0xDBEAFE, 0.35);
       fill.position.set(-22, 12, -20);
       scene.add(fill);
 
@@ -1207,7 +1706,7 @@
       scene.add(modelGroup, skipGroup, labelGroup);
 
       pulseMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.35, 20, 20),
+        new THREE.SphereGeometry(0.32, 20, 20),
         new THREE.MeshBasicMaterial({ color: 0x2563EB, transparent: true, opacity: 0.92 })
       );
       pulseMesh.visible = false;
@@ -1219,33 +1718,36 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
       renderer.domElement.addEventListener('pointermove', onPointerMove);
+      renderer.domElement.addEventListener('pointerleave', () => {
+        document.getElementById('hover-tooltip').classList.add('hidden');
+      });
       renderer.domElement.addEventListener('click', onPointerClick);
 
+      drawSampleInput(currentInputKey);
       buildModel3D(currentModel);
       animate();
     }
 
     function disposeGroup(group) {
-      while (group.children.length > 0) {
-        const obj = group.children[0];
+      group.traverse(obj => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {
-          if (obj.material.map) obj.material.map.dispose();
-          obj.material.dispose();
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); });
         }
-        group.remove(obj);
-      }
+      });
+      while (group.children.length > 0) group.remove(group.children[0]);
     }
 
     function getBoxDim(layer) {
       const [h, w, c] = layer.outArr;
-      let bh = h === 1 ? 0.55 : Math.max(0.8, Math.min(7.2, Math.log2(h + 1) * 0.92));
-      let bw = w === 1 ? 0.55 : Math.max(0.8, Math.min(7.2, Math.log2(w + 1) * 0.92));
-      let bx = Math.max(0.22, Math.min(1.8, Math.log2(c + 2) * 0.16));
+      let bh = h === 1 ? 1.45 : Math.max(1.2, Math.min(7.0, Math.log2(h + 1) * 0.92));
+      let bw = w === 1 ? 1.45 : Math.max(1.2, Math.min(7.0, Math.log2(w + 1) * 0.92));
+      let bx = Math.max(0.24, Math.min(1.8, Math.log2(c + 2) * 0.16));
       if (layer.type === 'fc' || layer.type === 'output') {
-        bh = 0.55; bw = 0.55; bx = Math.max(0.65, Math.min(2.6, Math.log2(c + 2) * 0.2));
+        bh = 1.65; bw = 1.65; bx = Math.max(0.55, Math.min(2.2, Math.log2(c + 2) * 0.18));
       }
-      if (layer.type === 'pool') bx = Math.max(0.18, bx * 0.7);
+      if (layer.type === 'pool') bx = Math.max(0.20, bx * 0.72);
       return { x: bx, y: bh, z: bw };
     }
 
@@ -1253,11 +1755,10 @@
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       canvas.width = 480; canvas.height = 136;
-      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.strokeStyle = accent;
       ctx.lineWidth = 5;
-      ctx.beginPath();
-      ctx.roundRect(14, 14, 452, 108, 22);
+      drawRoundRect(ctx, 14, 14, 452, 108, 22);
       ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = '#0F172A';
@@ -1276,9 +1777,14 @@
       return sprite;
     }
 
-    // =========================================================================
-    // 5. BUILD 3D UNROLLED MODEL
-    // =========================================================================
+    function addConnectorTube(pStart, pEnd) {
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.LineCurve3(pStart, pEnd), 2, 0.028, 6, false),
+        new THREE.MeshBasicMaterial({ color: 0x94A3B8, transparent: true, opacity: 0.45 })
+      );
+      modelGroup.add(tube);
+    }
+
     function buildModel3D(model) {
       disposeGroup(modelGroup);
       disposeGroup(skipGroup);
@@ -1291,10 +1797,8 @@
       const isUNet = model.layout === 'unet';
       const meshById = {};
       const positions = [];
-
-      // Tighter spacing for very deep unrolled models (ResNet-152, DenseNet-201, ViT-Huge)
       const isVeryDeep = layers.length > 35;
-      const baseGap = isVeryDeep ? 0.36 : 0.62;
+      const baseGap = isVeryDeep ? 0.38 : 0.68;
 
       if (isUNet) {
         layers.forEach(l => positions.push(new THREE.Vector3((l.uPos?.[0] || 0) * 1.25, (l.uPos?.[1] || 0) * 1.15, 0)));
@@ -1318,7 +1822,6 @@
         positions.forEach(p => { p.x -= midX; });
       }
 
-      // Limit sprite clutter on huge networks while keeping all 3D plates visible
       const labelStep = layers.length > 60 ? 5 : (layers.length > 28 ? 3 : (layers.length > 18 ? 2 : 1));
 
       layers.forEach((l, idx) => {
@@ -1331,50 +1834,33 @@
           color: meta.hex, roughness: 0.34, metalness: 0.08,
           transparent: true, opacity: l.type === 'input' ? 0.94 : 0.87
         });
-        if (l.type === 'input') {
-          const inpCanvas = document.createElement('canvas');
-          inpCanvas.width = 256; inpCanvas.height = 256;
-          const ictx = inpCanvas.getContext('2d');
-          const grad = ictx.createLinearGradient(0, 0, 256, 256);
-          grad.addColorStop(0, '#0EA5E9'); grad.addColorStop(0.5, '#6366F1'); grad.addColorStop(1, '#F59E0B');
-          ictx.fillStyle = grad; ictx.fillRect(0, 0, 256, 256);
-          ictx.fillStyle = 'rgba(255,255,255,0.92)';
-          ictx.beginPath(); ictx.arc(92, 96, 46, 0, Math.PI * 2); ictx.fill();
-          ictx.fillStyle = '#0F172A';
-          ictx.beginPath(); ictx.arc(82, 88, 7, 0, Math.PI * 2); ictx.arc(106, 88, 7, 0, Math.PI * 2); ictx.fill();
-          ictx.fillStyle = '#F97316';
-          ictx.beginPath(); ictx.moveTo(150, 175); ictx.lineTo(192, 92); ictx.lineTo(232, 175); ictx.closePath(); ictx.fill();
-          ictx.fillStyle = 'rgba(15,23,42,0.75)';
-          ictx.fillRect(0, 212, 256, 44);
-          ictx.fillStyle = '#FFFFFF';
-          ictx.font = 'bold 20px Inter, sans-serif';
-          ictx.textAlign = 'center';
-          ictx.fillText('INPUT IMAGE', 128, 241);
-          mat.map = new THREE.CanvasTexture(inpCanvas);
-          mat.color.setHex(0xFFFFFF);
-        }
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.copy(pos);
         mesh.castShadow = true;
         mesh.userData = { index: idx, layer: l, baseColor: meta.hex, baseOpacity: mat.opacity };
 
         const edges = new THREE.EdgesGeometry(geo);
-        mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x0F172A, transparent: true, opacity: 0.22 })));
+        mesh.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x0F172A, transparent: true, opacity: 0.25 })));
 
         modelGroup.add(mesh);
         layerMeshes.push(mesh);
         meshById[l.id] = mesh;
 
-        // Straight connector rod
-        if (!isUNet && idx > 0 && !l.group && !layers[idx - 1].group) {
-          const tube = new THREE.Mesh(
-            new THREE.TubeGeometry(new THREE.LineCurve3(positions[idx - 1], pos), 2, 0.028, 6, false),
-            new THREE.MeshBasicMaterial({ color: 0x94A3B8, transparent: true, opacity: 0.45 })
-          );
-          modelGroup.add(tube);
+        if (!isUNet && idx > 0) {
+          if (l.group) {
+            let prevIdx = idx - 1;
+            while (prevIdx >= 0 && layers[prevIdx].group === l.group) prevIdx--;
+            if (prevIdx >= 0) addConnectorTube(positions[prevIdx], pos);
+          } else if (layers[idx - 1].group) {
+            const gName = layers[idx - 1].group;
+            for (let gIdx = idx - 1; gIdx >= 0 && layers[gIdx].group === gName; gIdx--) {
+              addConnectorTube(positions[gIdx], pos);
+            }
+          } else {
+            addConnectorTube(positions[idx - 1], pos);
+          }
         }
 
-        // Crisp floating dimension label sprites
         if (isUNet || idx === 0 || idx === layers.length - 1 || idx % labelStep === 0) {
           const sprite = createLabelSprite(l.name, l.outShape, meta.css);
           sprite.position.set(pos.x, pos.y + d.y * 0.5 + 0.72, pos.z);
@@ -1383,7 +1869,6 @@
         }
       });
 
-      // Curved skip, dense, and U-Net bridge arcs
       layers.forEach(l => {
         const dst = meshById[l.id];
         if (!dst) return;
@@ -1410,9 +1895,11 @@
       });
       skipGroup.visible = skipsVisible;
 
-      // Update UI counters & scrubber
+      // Immediately process the live input image through all layers of this model
+      runLiveForwardPass(model);
+
       const badge = document.getElementById('layer-count-badge');
-      if (badge) badge.textContent = `${layers.length} Individual Layers Rendered`;
+      if (badge) badge.textContent = `${layers.length} Layers Live`;
       const scrubber = document.getElementById('step-scrubber');
       scrubber.max = Math.max(0, layers.length - 1);
       scrubber.value = 0;
@@ -1431,42 +1918,16 @@
       const maxDim = Math.max(size.x, size.y, size.z, 10);
       const dist = Math.min(140, Math.max(18, maxDim * 1.15));
       defaultTarget.copy(center);
-      defaultCamPos.set(center.x + dist * 0.28, center.y + dist * 0.36, center.z + dist * 0.92);
+      defaultCamPos.set(center.x + dist * 0.34, center.y + dist * 0.32, center.z + dist * 0.88);
       targetControlsTarget = defaultTarget.clone();
       targetCamPos = defaultCamPos.clone();
-    }
-
-    function renderFilterGrid(layer) {
-      const filters = Math.min(16, Math.max(1, layer.outArr[2] || 1));
-      const tiles = [];
-      const palettes = ['#2563EB','#0EA5E9','#6366F1','#14B8A6','#F59E0B','#F43F5E','#8B5CF6','#10B981'];
-      for (let i = 0; i < filters; i++) {
-        const c = palettes[i % palettes.length];
-        tiles.push(`<div class="h-6 rounded border border-slate-200/80 relative overflow-hidden" style="background:linear-gradient(${(i*37)%360}deg, ${c}33, ${c}cc)"></div>`);
-      }
-      const extra = (layer.outArr[2] || 1) > 16 ? `<span class="text-[9.5px] font-mono-code font-semibold text-slate-500">+${layer.outArr[2] - 16} more</span>` : '';
-      return `
-        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-          <div class="flex items-center justify-between mb-1.5">
-            <span class="text-[9.5px] uppercase font-bold text-slate-500">Visual Filters / Feature Maps</span>
-            <span class="text-[10px] font-mono-code font-bold text-blue-700">${layer.outArr[2]} channels</span>
-          </div>
-          <div class="grid grid-cols-8 gap-1">${tiles.join('')}</div>
-          ${extra ? `<div class="mt-1 text-right">${extra}</div>` : ''}
-        </div>
-      `;
     }
 
     function setInspectorOpen(open) {
       const panel = document.getElementById('right-inspector');
       const pill = document.getElementById('reopen-inspector-btn');
-      if (open) {
-        panel.classList.remove('collapsed');
-        pill.classList.add('hidden');
-      } else {
-        panel.classList.add('collapsed');
-        pill.classList.remove('hidden');
-      }
+      if (open) { panel.classList.remove('collapsed'); pill.classList.add('hidden'); }
+      else { panel.classList.add('collapsed'); pill.classList.remove('hidden'); }
     }
 
     function selectLayer(idx, focus = true) {
@@ -1474,59 +1935,78 @@
       setInspectorOpen(true);
       selectedIdx = idx;
       layerMeshes.forEach((m, i) => {
-        if (i === idx) {
-          m.material.emissive.setHex(m.userData.baseColor);
-          m.material.emissiveIntensity = 0.45;
-          m.material.opacity = 1;
-          m.scale.set(1.07, 1.07, 1.07);
-        } else {
-          m.material.emissive.setHex(0);
-          m.material.emissiveIntensity = 0;
-          m.material.opacity = 0.38;
-          m.scale.set(1, 1, 1);
-        }
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        mats.forEach(mat => {
+          if (i === idx) {
+            mat.emissive.setHex(m.userData.baseColor);
+            mat.emissiveIntensity = 0.25;
+            mat.opacity = 1;
+          } else {
+            mat.emissive.setHex(0);
+            mat.emissiveIntensity = 0;
+            mat.opacity = 0.35;
+          }
+        });
+        m.scale.setScalar(i === idx ? 1.07 : 1);
       });
       const active = layerMeshes[idx];
       pulseMesh.visible = true;
       pulseMesh.position.set(active.position.x, active.position.y + active.geometry.parameters.height * 0.5 + 0.42, active.position.z);
       if (focus) {
         targetControlsTarget = active.position.clone();
-        targetCamPos = new THREE.Vector3(active.position.x + 5.2, active.position.y + 4.2, active.position.z + 10.5);
+        targetCamPos = new THREE.Vector3(active.position.x + 5.8, active.position.y + 3.4, active.position.z + 8.8);
       }
       document.getElementById('step-scrubber').value = idx;
       document.getElementById('step-counter').textContent = `${idx + 1}/${layerMeshes.length}`;
-      renderLayerInspector(currentModel.layers[idx]);
+      renderLayerInspector(currentModel.layers[idx], liveResults[idx]);
+      if (mathLabOpen) { mathLayerIdx = idx; mathKernelIdx = idx % CONV_KERNELS.length; populateKernelSelect(); computeAndRenderMathLab(); }
     }
 
     function clearSelection() {
       selectedIdx = -1;
       pulseMesh.visible = false;
       layerMeshes.forEach(m => {
-        m.material.emissive.setHex(0);
-        m.material.emissiveIntensity = 0;
-        m.material.opacity = m.userData.baseOpacity;
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        mats.forEach(mat => {
+          mat.emissive.setHex(0);
+          mat.emissiveIntensity = 0;
+          mat.opacity = showLiveTextures ? 0.94 : m.userData.baseOpacity;
+        });
         m.scale.set(1, 1, 1);
       });
+      document.getElementById('step-scrubber').value = 0;
       document.getElementById('step-counter').textContent = `0/${layerMeshes.length}`;
       renderOverview();
     }
 
     function onPointerMove(e) {
+      const tt = document.getElementById('hover-tooltip');
+      if (e.target.closest('header, aside, footer')) { tt.classList.add('hidden'); return; }
       pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(layerMeshes, false);
-      const tt = document.getElementById('hover-tooltip');
       if (hits.length > 0) {
+        const idx = hits[0].object.userData.index;
         const l = hits[0].object.userData.layer;
+        const res = liveResults[idx];
         document.getElementById('tt-name').textContent = l.name;
         document.getElementById('tt-idx').textContent = `${l.index}/${l.total}`;
-        document.getElementById('tt-shape').textContent = `${l.inShape}  →  ${l.outShape}`;
+        document.getElementById('tt-shape').textContent = `${l.inShape} → ${l.outShape}`;
+        document.getElementById('tt-stats').textContent = res ? `Mean: ${res.stats.mean} · Active: ${res.stats.activePct}%` : '';
         document.getElementById('tt-prev').textContent = l.prevTransformation;
         document.getElementById('tt-curr').textContent = l.currentTransformation;
         document.getElementById('tt-next').textContent = l.nextTransformation;
-        tt.style.left = `${Math.min(window.innerWidth - 170, Math.max(170, e.clientX))}px`;
-        tt.style.top = `${Math.max(160, e.clientY)}px`;
+        const ttCanvas = document.getElementById('tt-canvas');
+        const tctx = ttCanvas.getContext('2d');
+        tctx.clearRect(0, 0, ttCanvas.width, ttCanvas.height);
+        if (res && res.plateCanvas) {
+          tctx.imageSmoothingEnabled = false;
+          tctx.drawImage(res.plateCanvas, 0, 0, ttCanvas.width, ttCanvas.height);
+        }
+        const padX = Math.min(175, window.innerWidth / 2);
+        tt.style.left = `${Math.min(window.innerWidth - padX, Math.max(padX, e.clientX))}px`;
+        tt.style.top = `${Math.min(window.innerHeight - 20, Math.max(175, e.clientY))}px`;
         tt.classList.remove('hidden');
         renderer.domElement.style.cursor = 'pointer';
       } else {
@@ -1537,6 +2017,8 @@
 
     function onPointerClick(e) {
       if (e.target.closest('header, aside, footer')) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(layerMeshes, false);
       if (hits.length > 0) { stopPlayback(); selectLayer(hits[0].object.userData.index, true); }
@@ -1544,11 +2026,39 @@
 
     function renderOverview() {
       const m = currentModel;
+      const lastRes = liveResults[liveResults.length - 1];
       const b = document.getElementById('inspector-badge');
       b.textContent = `Overview · ${m.year}`;
       b.style.cssText = 'background:#EFF6FF;color:#1D4ED8;';
-      document.getElementById('inspector-step-tag').textContent = `${m.layers.length} Unrolled Plates`;
+      document.getElementById('inspector-step-tag').textContent = `${m.layers.length} Live Layers`;
       document.getElementById('inspector-back-btn').classList.add('hidden');
+
+      let predictionHTML = '';
+      if (lastRes && lastRes.probs) {
+        const labels = SAMPLE_CLASSES[currentInputKey] || ['Class A', 'Class B', 'Class C', 'Class D', 'Class E'];
+        predictionHTML = `
+          <div class="bg-slate-900 text-white rounded-xl p-3">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[9.5px] uppercase font-bold text-amber-300">Live Output Probabilities</span>
+              <span class="text-[9.5px] font-mono-code text-slate-400">Softmax</span>
+            </div>
+            <div class="space-y-1.5">
+              ${lastRes.probs.map((p, i) => `
+                <div>
+                  <div class="flex justify-between text-[10px] font-mono-code mb-0.5">
+                    <span class="${i === 0 ? 'text-amber-300 font-bold' : 'text-slate-300'}">${labels[i]}</span>
+                    <span>${Math.round(p * 100)}%</span>
+                  </div>
+                  <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full ${i === 0 ? 'bg-amber-400' : 'bg-blue-500'}" style="width:${Math.max(2, Math.round(p*100))}%"></div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
       document.getElementById('inspector-body').innerHTML = `
         <div>
           <h2 class="text-base font-extrabold text-slate-900 leading-tight">${m.name}</h2>
@@ -1557,73 +2067,117 @@
         <div class="grid grid-cols-3 gap-1.5 text-center">
           <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Year</div><div class="text-xs font-mono-code font-bold text-slate-800">${m.year}</div></div>
           <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Params</div><div class="text-xs font-mono-code font-bold text-slate-800">${m.params}</div></div>
-          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Plates</div><div class="text-xs font-mono-code font-bold text-blue-700">${m.layers.length}</div></div>
+          <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2"><div class="text-[9px] uppercase font-bold text-slate-400">Layers</div><div class="text-xs font-mono-code font-bold text-blue-700">${m.layers.length}</div></div>
         </div>
+        ${predictionHTML}
         <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3">
           <div class="text-[10px] font-bold uppercase tracking-wider text-blue-600 mb-1">Architecture Summary</div>
           <p class="text-xs leading-relaxed text-slate-700">${m.summary}</p>
         </div>
         <div class="bg-white border border-slate-200/80 rounded-xl p-3 text-[11px] text-slate-600 leading-relaxed">
-          Hover over <b>any individual 3D plate</b> to inspect its <b>From → Here → Next</b> transformation live, or press <b>Walkthrough</b> to animate a forward signal across all <b>${m.layers.length}</b> layers.
+          Your selected input image is processed <b>live through every single layer</b>. Switch samples or click <b>Upload Image</b> in the left panel, then click any 3D plate to inspect its real computed activation maps.
         </div>
       `;
     }
 
-    function renderLayerInspector(l) {
+    function renderLayerInspector(l, res) {
       const meta = TYPE_META[l.type] || TYPE_META.conv;
       const b = document.getElementById('inspector-badge');
       b.textContent = meta.label;
       b.style.cssText = `background:${meta.bg};color:${meta.text};`;
       document.getElementById('inspector-step-tag').textContent = `Layer ${l.index}/${l.total}`;
       document.getElementById('inspector-back-btn').classList.remove('hidden');
-      const mathFormula = l.type === 'conv'
-        ? 'O = ⌊(W − K + 2P)/S⌋ + 1 · ReLU(x) = max(0, x)'
-        : (l.type === 'pool' ? 'O = ⌊(W − K)/S⌋ + 1 (Spatial Downsample)'
-        : (l.type === 'residual' ? 'y = F(x, {Wᵢ}) + x'
-        : (l.type === 'transformer' ? 'Attn(Q,K,V) = softmax(QKᵀ/√dₖ)V'
-        : 'y = σ(Wx + b)')));
-      document.getElementById('inspector-body').innerHTML = `
+
+      const body = document.getElementById('inspector-body');
+      body.innerHTML = `
         <div>
           <h2 class="text-base font-extrabold text-slate-900">${l.name}</h2>
           <p class="text-[11px] font-medium text-slate-500">${currentModel.name} (${currentModel.year})</p>
         </div>
+        <button id="inspector-open-math-btn" class="w-full py-2 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[11px] flex items-center justify-center gap-1.5 transition shadow-sm">
+          <span>Inspect Cell-by-Cell Live Math</span>
+          <span>→</span>
+        </button>
         <div class="bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between gap-2">
           <div><div class="text-[9px] uppercase text-slate-400">Input Shape</div><div class="text-xs font-mono-code">${l.inShape}</div></div>
           <span class="text-blue-400 font-bold">→</span>
           <div class="text-right"><div class="text-[9px] uppercase text-slate-400">Output Shape</div><div class="text-xs font-mono-code font-bold text-amber-300">${l.outShape}</div></div>
         </div>
-        ${renderFilterGrid(l)}
+
+        <!-- Live Activation Stats + Real Feature Maps -->
         <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
-          <div class="text-[9.5px] uppercase font-bold text-slate-400">Operation / Math Formula</div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[9.5px] uppercase font-bold text-slate-600">Live Computed Feature Maps</span>
+            <span class="text-[9.5px] font-mono-code font-bold text-emerald-700">${res ? res.w + '×' + res.h + ' grid' : ''}</span>
+          </div>
+          <div id="live-feature-grid" class="grid grid-cols-2 gap-2"></div>
+          ${res ? `
+            <div class="grid grid-cols-3 gap-1.5 mt-2 pt-2 border-t border-slate-200/80 text-center font-mono-code text-[10px]">
+              <div><span class="text-slate-400 block text-[8.5px] uppercase">Mean Act</span><b>${res.stats.mean}</b></div>
+              <div><span class="text-slate-400 block text-[8.5px] uppercase">Active %</span><b class="text-blue-700">${res.stats.activePct}%</b></div>
+              <div><span class="text-slate-400 block text-[8.5px] uppercase">Peak</span><b class="text-amber-600">${res.stats.max}</b></div>
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5">
+          <div class="text-[9.5px] uppercase font-bold text-slate-400">Operation</div>
           <div class="text-xs font-mono-code font-semibold text-slate-800 mt-0.5">${l.params}</div>
-          <div class="text-[10.5px] font-mono-code text-blue-700 mt-1 pt-1 border-t border-slate-200/70">${mathFormula}</div>
         </div>
         <div class="space-y-2 text-xs leading-relaxed">
           <div class="bg-slate-50 border border-slate-200/70 rounded-xl p-2.5">
-            <div class="text-[9.5px] uppercase font-bold text-slate-500 mb-0.5">1. Coming From Previous Layer</div>
+            <div class="text-[9.5px] uppercase font-bold text-slate-500 mb-0.5">1. Coming From Previous</div>
             <div class="text-slate-700">${l.prevTransformation}</div>
           </div>
           <div class="bg-blue-50/70 border border-blue-200/70 rounded-xl p-2.5">
-            <div class="text-[9.5px] uppercase font-bold text-blue-700 mb-0.5">2. Simple Intuition (Happening Here)</div>
+            <div class="text-[9.5px] uppercase font-bold text-blue-700 mb-0.5">2. Happening Here</div>
             <div class="text-slate-800 font-medium">${l.currentTransformation}</div>
           </div>
           <div class="bg-emerald-50/70 border border-emerald-200/70 rounded-xl p-2.5">
-            <div class="text-[9.5px] uppercase font-bold text-emerald-700 mb-0.5">3. Going To Next Layer</div>
+            <div class="text-[9.5px] uppercase font-bold text-emerald-700 mb-0.5">3. Going To Next</div>
             <div class="text-slate-700">${l.nextTransformation}</div>
           </div>
         </div>
       `;
+
+      const omBtn = document.getElementById('inspector-open-math-btn');
+      if (omBtn) omBtn.onclick = () => openMathLab(selectedIdx);
+
+      // Mount real computed canvas tiles
+      const grid = document.getElementById('live-feature-grid');
+      if (res && grid) {
+        if (res.previewChannels && res.previewChannels.length > 0) {
+          res.previewChannels.forEach(ch => {
+            const card = document.createElement('div');
+            card.className = 'flex flex-col items-center bg-white border border-slate-200 rounded-lg p-1.5';
+            const cv = renderMapToCanvas(ch.data, ch.w, ch.h, ch.pal, 96);
+            cv.className = 'w-full aspect-square rounded pixelated bg-slate-900';
+            const lbl = document.createElement('div');
+            lbl.className = 'text-[9px] font-semibold text-slate-600 mt-1 truncate w-full text-center';
+            lbl.textContent = ch.label;
+            card.appendChild(cv);
+            card.appendChild(lbl);
+            grid.appendChild(card);
+          });
+        } else if (res.plateCanvas) {
+          grid.className = 'flex justify-center';
+          const cv = document.createElement('canvas');
+          cv.width = 160; cv.height = 160;
+          cv.className = 'w-40 h-40 rounded-lg border border-slate-200 bg-slate-900';
+          cv.getContext('2d').drawImage(res.plateCanvas, 0, 0, 160, 160);
+          grid.appendChild(cv);
+        }
+      }
     }
 
     // =========================================================================
-    // 7. SIDEBAR RENDER & PLAYBACK
+    // 6. SIDEBAR, INPUT HANDLERS & PLAYBACK
     // =========================================================================
     function populateEras() {
       const sel = document.getElementById('era-filter');
       ERAS.forEach(e => {
         const o = document.createElement('option');
-        o.value = e; o.textContent = e;
-        sel.appendChild(o);
+        o.value = e; o.textContent = e; sel.appendChild(o);
       });
     }
 
@@ -1665,6 +2219,22 @@
       });
     }
 
+    function refreshLiveInput() {
+      runLiveForwardPass(currentModel);
+      if (selectedIdx >= 0) renderLayerInspector(currentModel.layers[selectedIdx], liveResults[selectedIdx]);
+      else renderOverview();
+      if (mathLabOpen) computeAndRenderMathLab();
+    }
+
+    function schedulePlaybackInterval() {
+      if (playTimer) clearInterval(playTimer);
+      const speed = parseInt(document.getElementById('speed-slider').value, 10) || 850;
+      playTimer = setInterval(() => {
+        if (selectedIdx + 1 >= layerMeshes.length) { stopPlayback(); return; }
+        selectLayer(selectedIdx + 1, true);
+      }, speed);
+    }
+
     function startPlayback() {
       isPlaying = true;
       document.getElementById('play-icon').classList.add('hidden');
@@ -1672,11 +2242,7 @@
       document.getElementById('play-text').textContent = 'Pause';
       const next = (selectedIdx + 1 >= layerMeshes.length) ? 0 : selectedIdx + 1;
       selectLayer(next, true);
-      const speed = parseInt(document.getElementById('speed-slider').value, 10) || 950;
-      playTimer = setInterval(() => {
-        if (selectedIdx + 1 >= layerMeshes.length) { stopPlayback(); return; }
-        selectLayer(selectedIdx + 1, true);
-      }, speed);
+      schedulePlaybackInterval();
     }
 
     function stopPlayback() {
@@ -1705,9 +2271,55 @@
     window.addEventListener('load', () => {
       populateEras();
       initScene();
+
+      // Sample buttons
+      document.querySelectorAll('.sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('sample-btn-active'));
+          btn.classList.add('sample-btn-active');
+          currentInputKey = btn.dataset.sample;
+          drawSampleInput(currentInputKey);
+          refreshLiveInput();
+        });
+      });
+
+      // Real Image Upload
+      document.getElementById('image-upload-input').addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.getElementById('input-preview-canvas');
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            ctx.drawImage(img, 0, 0, c.width, c.height);
+            document.querySelectorAll('.sample-btn').forEach(b => b.classList.remove('sample-btn-active'));
+            currentInputKey = 'custom';
+            currentInputLabel = file.name;
+            document.getElementById('input-source-name').textContent = `Uploaded: ${file.name}`;
+            refreshLiveInput();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('run-live-pass-btn').addEventListener('click', () => {
+        refreshLiveInput();
+        stopPlayback();
+        startPlayback();
+      });
+
       document.getElementById('search-input').addEventListener('input', renderModelList);
       document.getElementById('era-filter').addEventListener('change', renderModelList);
       document.getElementById('toggle-sidebar-btn').addEventListener('click', () => document.getElementById('left-sidebar').classList.toggle('collapsed'));
+      document.getElementById('toggle-textures-btn').addEventListener('click', e => {
+        showLiveTextures = !showLiveTextures;
+        applyLiveTexturesToMeshes();
+        e.currentTarget.classList.toggle('opacity-50', !showLiveTextures);
+      });
       document.getElementById('toggle-sprites-btn').addEventListener('click', e => {
         labelsVisible = !labelsVisible;
         labelGroup.children.forEach(s => s.visible = labelsVisible);
@@ -1729,12 +2341,708 @@
       document.getElementById('prev-btn').addEventListener('click', () => { stopPlayback(); selectLayer(Math.max(0, selectedIdx - 1), true); });
       document.getElementById('next-btn').addEventListener('click', () => { stopPlayback(); selectLayer(Math.min(layerMeshes.length - 1, selectedIdx + 1), true); });
       document.getElementById('step-scrubber').addEventListener('input', e => { stopPlayback(); selectLayer(parseInt(e.target.value, 10), true); });
-      document.getElementById('speed-slider').addEventListener('change', () => { if (isPlaying) { stopPlayback(); startPlayback(); } });
+      document.getElementById('speed-slider').addEventListener('change', () => { if (isPlaying) schedulePlaybackInterval(); });
       document.getElementById('inspector-back-btn').addEventListener('click', () => { stopPlayback(); clearSelection(); });
       document.getElementById('inspector-close-btn').addEventListener('click', () => setInspectorOpen(false));
       document.getElementById('reopen-inspector-btn').addEventListener('click', () => setInspectorOpen(true));
-      document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') setInspectorOpen(false);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') setInspectorOpen(false); });
+    });
+
+    // =========================================================================
+    // 7. LIVE CELL-BY-CELL MATRIX & ANIMATED TRANSFORMATION ENGINE
+    // =========================================================================
+    let MATH_GRID_N = 8;
+    let mathPad = 1;
+    let mathStride = 1;
+    let mathChannelIdx = 0;
+    let mathLabOpen = false;
+    let mathLayerIdx = 0;
+    let mathKernelIdx = 0;
+    let mathModeOverride = 'layer'; // 'layer' | 'maxpool' | 'avgpool' | 'conv'
+    let mathActiveR = 0;
+    let mathActiveC = 0;
+    let mathScanTimer = null;
+    let mathInputMat = [];
+    let mathSkipMat = [];
+    let mathOutputMat = [];
+
+    function cellColorStyle(val, minV = 0, maxV = 1) {
+      const t = Math.max(0, Math.min(1, (val - minV) / Math.max(1e-6, maxV - minV)));
+      const [r, g, b] = colorRamp(t, 'viridis');
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      return {
+        bg: `rgb(${r},${g},${b})`,
+        fg: luma > 135 ? '#0F172A' : '#F8FAFC'
+      };
+    }
+
+    function getActiveOpType(layer) {
+      if (mathModeOverride === 'maxpool') return 'maxpool';
+      if (mathModeOverride === 'avgpool') return 'avgpool';
+      if (mathModeOverride === 'conv') return 'conv';
+      if (layer.type === 'pool') return layer.name.toLowerCase().includes('avg') ? 'avgpool' : 'maxpool';
+      if (layer.type === 'conv' || layer.type === 'inception' || layer.type === 'mbconv') return 'conv';
+      if (layer.type === 'residual' || layer.type === 'dense') return layer.type;
+      if (layer.type === 'transformer') return 'transformer';
+      if (layer.type === 'ssm') return 'ssm';
+      return 'generic';
+    }
+
+    function openMathLab(idx) {
+      mathLabOpen = true;
+      mathLayerIdx = (typeof idx === 'number' && idx >= 0) ? idx : (selectedIdx >= 0 ? selectedIdx : Math.min(1, currentModel.layers.length - 1));
+      mathKernelIdx = mathLayerIdx % CONV_KERNELS.length;
+      mathActiveR = 0;
+      mathActiveC = 0;
+      document.getElementById('math-lab-panel').classList.remove('hidden-lab');
+      populateKernelSelect();
+      computeAndRenderMathLab(false);
+    }
+
+    function closeMathLab() {
+      mathLabOpen = false;
+      stopMathScan();
+      document.getElementById('math-lab-panel').classList.add('hidden-lab');
+    }
+
+    function populateKernelSelect() {
+      const sel = document.getElementById('ml-kernel-select');
+      sel.innerHTML = '';
+      CONV_KERNELS.forEach((k, i) => {
+        const o = document.createElement('option');
+        o.value = i; o.textContent = k.name;
+        if (i === mathKernelIdx) o.selected = true;
+        sel.appendChild(o);
+      });
+    }
+
+    function stopMathScan() {
+      if (mathScanTimer) { clearInterval(mathScanTimer); mathScanTimer = null; }
+      const btn = document.getElementById('ml-scan-btn');
+      if (btn) {
+        btn.textContent = 'Play Transform';
+        btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
+        btn.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+      }
+    }
+
+    function toggleMathScan() {
+      if (mathScanTimer) { stopMathScan(); return; }
+      const btn = document.getElementById('ml-scan-btn');
+      btn.textContent = 'Pause';
+      btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+      btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+      const delay = parseInt(document.getElementById('ml-speed-select').value, 10) || 800;
+      stepMathCell(true);
+      mathScanTimer = setInterval(() => stepMathCell(true), delay);
+    }
+
+    function stepMathCell(shouldFly = true) {
+      const outN = mathOutputMat.length || MATH_GRID_N;
+      mathActiveC++;
+      if (mathActiveC >= outN) {
+        mathActiveC = 0;
+        mathActiveR = (mathActiveR + 1) % outN;
+      }
+      renderMathMatrices(shouldFly);
+    }
+
+    function to2D(flat, w, h, n = MATH_GRID_N) {
+      const resized = resizeBilinear(flat, w, h, n, n);
+      const mat = [];
+      for (let r = 0; r < n; r++) {
+        const row = [];
+        for (let c = 0; c < n; c++) row.push(parseFloat(resized[r * n + c].toFixed(2)));
+        mat.push(row);
+      }
+      return mat;
+    }
+
+    function recomputeOutputFromInput() {
+      const idx = Math.max(0, Math.min(currentModel.layers.length - 1, mathLayerIdx));
+      const l = currentModel.layers[idx];
+      const op = getActiveOpType(l);
+      const N = mathInputMat.length;
+
+      if (op === 'conv') {
+        const k = CONV_KERNELS[mathKernelIdx].k;
+        const outN = Math.max(1, Math.floor((N - 3 + 2 * mathPad) / mathStride) + 1);
+        mathOutputMat = [];
+        for (let r = 0; r < outN; r++) {
+          const row = [];
+          for (let c = 0; c < outN; c++) {
+            let sum = 0;
+            const baseR = r * mathStride - mathPad + 1;
+            const baseC = c * mathStride - mathPad + 1;
+            for (let ky = -1; ky <= 1; ky++) {
+              const sr = baseR + ky;
+              for (let kx = -1; kx <= 1; kx++) {
+                const sc = baseC + kx;
+                const val = (sr >= 0 && sr < N && sc >= 0 && sc < N) ? mathInputMat[sr][sc] : 0;
+                sum += val * k[(ky + 1) * 3 + (kx + 1)];
+              }
+            }
+            row.push(Math.max(0, sum));
+          }
+          mathOutputMat.push(row);
+        }
+        if (mathActiveR >= outN) mathActiveR = 0;
+        if (mathActiveC >= outN) mathActiveC = 0;
+      } else if (op === 'maxpool' || op === 'avgpool') {
+        const outN = Math.max(1, Math.floor(N / 2));
+        mathOutputMat = [];
+        for (let r = 0; r < outN; r++) {
+          const row = [];
+          for (let c = 0; c < outN; c++) {
+            const vals = [
+              mathInputMat[r*2][c*2], mathInputMat[r*2][c*2+1],
+              mathInputMat[r*2+1][c*2], mathInputMat[r*2+1][c*2+1]
+            ];
+            row.push(op === 'avgpool' ? (vals[0]+vals[1]+vals[2]+vals[3])/4 : Math.max(...vals));
+          }
+          mathOutputMat.push(row);
+        }
+        if (mathActiveR >= outN) mathActiveR = 0;
+        if (mathActiveC >= outN) mathActiveC = 0;
+      } else if (op === 'residual' || op === 'dense') {
+        const alpha = op === 'dense' ? 0.62 : 0.48;
+        mathOutputMat = mathInputMat.map((row, r) => row.map((v, c) => v * (1 - alpha) + mathSkipMat[r][c] * alpha));
+      } else if (op === 'transformer') {
+        const flat = mathInputMat.flat();
+        const mean = flat.reduce((a, b) => a + b, 0) / flat.length;
+        const exps = flat.map(v => Math.exp((v - mean) * 4.0));
+        const sumE = exps.reduce((a, b) => a + b, 0);
+        mathOutputMat = [];
+        for (let r = 0; r < N; r++) mathOutputMat.push(exps.slice(r*N, r*N+N).map(e => (e / sumE) * 10));
+      } else if (op === 'ssm') {
+        mathOutputMat = Array.from({length: N}, () => Array(N).fill(0));
+        let h = 0;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            h = h * 0.78 + mathInputMat[r][c] * 0.42;
+            mathOutputMat[r][c] = h;
+          }
+        }
+      } else {
+        mathOutputMat = mathSkipMat;
+      }
+    }
+
+    function renderChannelStrip(l, res) {
+      const strip = document.getElementById('ml-channel-strip');
+      if (!strip) return;
+      const chans = res && res.previewChannels ? res.previewChannels : [];
+      if (!chans.length) { strip.classList.add('hidden'); return; }
+      strip.classList.remove('hidden');
+      const [oh, ow, oc] = l.outArr || [res.h, res.w, chans.length];
+      strip.innerHTML = `<span class="text-[9.5px] font-extrabold uppercase tracking-wider text-slate-600 shrink-0 mr-1">Channels (${oc} total${oc > chans.length ? `, showing ${chans.length}` : ''}):</span>`;
+
+      chans.forEach((ch, ci) => {
+        const card = document.createElement('div');
+        card.className = 'ch-card' + (ci === mathChannelIdx ? ' ch-active' : '');
+        const cv = renderMapToCanvas(ch.data, ch.w, ch.h, ch.pal, 34);
+        const info = document.createElement('div');
+        info.className = 'leading-tight';
+        info.innerHTML = `
+          <div class="text-[9.5px] font-bold text-slate-800 whitespace-nowrap">${ch.label}</div>
+          <div class="text-[8.5px] font-mono-code text-blue-700">${oh}×${ow}×1</div>
+        `;
+        card.appendChild(cv);
+        card.appendChild(info);
+        card.onclick = () => {
+          mathChannelIdx = ci;
+          computeAndRenderMathLab(false);
+        };
+        strip.appendChild(card);
+      });
+    }
+
+    function computeAndRenderMathLab(shouldFly = false) {
+      if (!currentModel || !currentModel.layers.length) return;
+      const idx = Math.max(0, Math.min(currentModel.layers.length - 1, mathLayerIdx));
+      const l = currentModel.layers[idx];
+      const prevRes = idx > 0 ? liveResults[idx - 1] : liveResults[0];
+      const currRes = liveResults[idx];
+
+      document.getElementById('ml-title').textContent = `${l.name} — Live Matrix & Channel Transform`;
+      document.getElementById('ml-subtitle').textContent = `${TYPE_META[l.type]?.label || l.type} · Real Tensor: ${l.inShape} → ${l.outShape} · ${l.params}`;
+      document.getElementById('ml-real-shape').textContent = `Real: ${l.inShape} → ${l.outShape}`;
+
+      const op = getActiveOpType(l);
+      document.getElementById('ml-kernel-select').classList.toggle('hidden', op !== 'conv');
+      document.getElementById('ml-pad-select').classList.toggle('hidden', op !== 'conv');
+      document.getElementById('ml-stride-select').classList.toggle('hidden', op !== 'conv');
+
+      const chans = currRes && currRes.previewChannels ? currRes.previewChannels : [];
+      if (mathChannelIdx >= chans.length) mathChannelIdx = 0;
+      renderChannelStrip(l, currRes);
+
+      // For Input layer, use selected channel (R, G, B, or Luma); otherwise use selected channel or previous layer output
+      if (l.type === 'input' && chans[mathChannelIdx]) {
+        const ch = chans[mathChannelIdx];
+        mathInputMat = to2D(ch.data, ch.w, ch.h, MATH_GRID_N);
+        mathSkipMat = mathInputMat;
+      } else {
+        const src = (chans[mathChannelIdx] && mathModeOverride === 'layer') ? chans[mathChannelIdx] : prevRes;
+        mathInputMat = src ? to2D(src.data, src.w, src.h, MATH_GRID_N) : Array.from({length: MATH_GRID_N}, () => Array(MATH_GRID_N).fill(0));
+        mathSkipMat = currRes ? to2D(currRes.data, currRes.w, currRes.h, MATH_GRID_N) : mathInputMat;
+      }
+
+      recomputeOutputFromInput();
+      renderMathMatrices(shouldFly);
+    }
+
+    // Launches a smooth flying number badge from source cell element to target output cell element
+    function launchFlyingToken(srcEl, dstEl, text, isConv = false) {
+      if (!srcEl || !dstEl) return;
+      const layer = document.getElementById('ml-flight-layer');
+      const sRect = srcEl.getBoundingClientRect();
+      const dRect = dstEl.getBoundingClientRect();
+      const tok = document.createElement('div');
+      tok.className = 'flying-token' + (isConv ? ' conv-token' : '');
+      tok.textContent = text;
+      tok.style.left = `${sRect.left + sRect.width / 2}px`;
+      tok.style.top = `${sRect.top + sRect.height / 2}px`;
+      tok.style.opacity = '1';
+      layer.appendChild(tok);
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          tok.style.left = `${dRect.left + dRect.width / 2}px`;
+          tok.style.top = `${dRect.top + dRect.height / 2}px`;
+          tok.style.transform = 'translate(-50%, -50%) scale(0.92)';
+          tok.style.opacity = '0.9';
+        });
+      });
+
+      setTimeout(() => tok.remove(), 580);
+    }
+
+    function renderMathMatrices(shouldFly = false) {
+      const idx = Math.max(0, Math.min(currentModel.layers.length - 1, mathLayerIdx));
+      const l = currentModel.layers[idx];
+      const op = getActiveOpType(l);
+      const isConv = op === 'conv';
+      const isPool = op === 'maxpool' || op === 'avgpool';
+
+      const inGrid = document.getElementById('ml-input-grid');
+      const outGrid = document.getElementById('ml-output-grid');
+      const kBox = document.getElementById('ml-kernel-box');
+      const cBox = document.getElementById('ml-calc-box');
+      const pill = document.getElementById('ml-summary-pill');
+
+      const inN = mathInputMat.length;
+      const outN = mathOutputMat.length;
+      inGrid.style.gridTemplateColumns = `repeat(${inN}, minmax(0, 1fr))`;
+      outGrid.style.gridTemplateColumns = `repeat(${outN}, minmax(0, 1fr))`;
+
+      // Update dimension banner
+      document.getElementById('ml-dim-in').textContent = `${inN} × ${inN} (${inN * inN} cells)`;
+      document.getElementById('ml-dim-out').textContent = `${outN} × ${outN} (${outN * outN} cells)`;
+      document.getElementById('ml-in-tag').textContent = `${inN} × ${inN}`;
+      document.getElementById('ml-out-tag').textContent = `${outN} × ${outN}`;
+      const opNames = {
+        maxpool: '── MaxPool 2×2 (S=2) ──▶',
+        avgpool: '── AvgPool 2×2 (S=2) ──▶',
+        conv: `── Conv 3×3 (P=${mathPad}, S=${mathStride}) ──▶`,
+        residual: '── Residual Add y=F(x)+x ──▶',
+        dense: '── Dense Concat Blend ──▶',
+        transformer: '── Self-Attention Softmax ──▶',
+        ssm: '── SSM State Scan ──▶',
+        generic: (l.type === 'output' || l.type === 'fc') ? '── Dense 1D Vector ──▶' : '── Activation ──▶'
+      };
+      document.getElementById('ml-dim-op').textContent = opNames[op] || '── Transform ──▶';
+
+      const inMax = Math.max(0.01, ...mathInputMat.flat());
+      const outMax = Math.max(0.01, ...mathOutputMat.flat());
+
+      // Pre-find winning cell for MaxPool
+      let winR = -1, winC = -1;
+      if (op === 'maxpool') {
+        let best = -Infinity;
+        for (let r = mathActiveR*2; r <= mathActiveR*2+1; r++) {
+          for (let c = mathActiveC*2; c <= mathActiveC*2+1; c++) {
+            if (mathInputMat[r][c] > best) { best = mathInputMat[r][c]; winR = r; winC = c; }
+          }
+        }
+      }
+
+      // Render Input Matrix
+      inGrid.innerHTML = '';
+      let winnerSrcEl = null;
+      let centerSrcEl = null;
+      for (let r = 0; r < inN; r++) {
+        for (let c = 0; c < inN; c++) {
+          const val = mathInputMat[r][c];
+          const col = cellColorStyle(val, 0, inMax);
+          const cell = document.createElement('div');
+          cell.className = 'm-cell' + (inN >= 12 ? ' dense-font' : '');
+          let inWin = false, isCenter = false, isWinner = false;
+          if (isConv) {
+            const centerR = mathActiveR * mathStride - mathPad + 1;
+            const centerC = mathActiveC * mathStride - mathPad + 1;
+            if (Math.abs(r - centerR) <= 1 && Math.abs(c - centerC) <= 1) inWin = true;
+            if (r === centerR && c === centerC) isCenter = true;
+          } else if (isPool) {
+            if (r >= mathActiveR*2 && r <= mathActiveR*2+1 && c >= mathActiveC*2 && c <= mathActiveC*2+1) {
+              inWin = true;
+              if (r === winR && c === winC) isWinner = true;
+            }
+          } else {
+            if (r === mathActiveR && c === mathActiveC) isCenter = true;
+          }
+          if (!inWin && !isCenter) cell.classList.add('dimmed');
+          if (inWin) cell.classList.add('in-window');
+          if (isCenter) { cell.classList.add('in-center'); centerSrcEl = cell; }
+          if (isWinner) { cell.classList.add('in-winner'); winnerSrcEl = cell; }
+
+          cell.style.background = col.bg;
+          cell.style.color = col.fg;
+          cell.textContent = val.toFixed(1);
+          cell.title = `Input[${r},${c}] = ${val.toFixed(2)} (double-click to edit)`;
+          cell.onclick = () => {
+            if (isPool) { mathActiveR = Math.floor(r / 2); mathActiveC = Math.floor(c / 2); }
+            else { mathActiveR = r; mathActiveC = c; }
+            renderMathMatrices(true);
+          };
+          cell.ondblclick = (ev) => {
+            ev.stopPropagation();
+            const nv = prompt(`Edit Input[${r},${c}] value:`, val.toFixed(2));
+            if (nv !== null && !isNaN(parseFloat(nv))) {
+              mathInputMat[r][c] = parseFloat(nv);
+              recomputeOutputFromInput();
+              renderMathMatrices(true);
+            }
+          };
+          inGrid.appendChild(cell);
+        }
+      }
+
+      // Render Output Matrix
+      outGrid.innerHTML = '';
+      let activeOutEl = null;
+      for (let r = 0; r < outN; r++) {
+        for (let c = 0; c < outN; c++) {
+          const val = mathOutputMat[r][c];
+          const col = cellColorStyle(val, 0, outMax);
+          const cell = document.createElement('div');
+          cell.className = 'm-cell' + (inN >= 12 ? ' dense-font' : '');
+          if (r === mathActiveR && c === mathActiveC) {
+            cell.classList.add('out-active');
+            activeOutEl = cell;
+          }
+          cell.style.background = col.bg;
+          cell.style.color = col.fg;
+          cell.textContent = val >= 10 ? val.toFixed(0) : val.toFixed(2);
+          cell.title = `Output[${r},${c}] = ${val.toFixed(3)}`;
+          cell.onclick = () => { mathActiveR = r; mathActiveC = c; renderMathMatrices(true); };
+          outGrid.appendChild(cell);
+        }
+      }
+
+      document.getElementById('ml-coord-label').textContent = `Out[${mathActiveR},${mathActiveC}]`;
+      kBox.innerHTML = '';
+      const outVal = mathOutputMat[mathActiveR][mathActiveC];
+
+      if (op === 'maxpool' || op === 'avgpool') {
+        const isMax = op === 'maxpool';
+        document.getElementById('ml-op-label').textContent = isMax ? '2×2 Max Pooling' : '2×2 Avg Pooling';
+        kBox.className = 'grid grid-cols-2 gap-1.5';
+        const coords = [
+          [mathActiveR*2, mathActiveC*2], [mathActiveR*2, mathActiveC*2+1],
+          [mathActiveR*2+1, mathActiveC*2], [mathActiveR*2+1, mathActiveC*2+1]
+        ];
+        const vals = coords.map(([rr, cc]) => mathInputMat[rr][cc]);
+        coords.forEach(([rr, cc], i) => {
+          const v = vals[i];
+          const d = document.createElement('div');
+          d.className = 'k-cell' + (isMax && rr === winR && cc === winC ? ' k-winner' : '');
+          d.style.background = '#F1F5F9';
+          d.style.color = '#334155';
+          d.textContent = v.toFixed(2);
+          kBox.appendChild(d);
+        });
+        pill.textContent = `${isMax ? 'max' : 'avg'}(${vals.map(v=>v.toFixed(2)).join(', ')}) → ${outVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent =
+          isMax ? `Selected MAX value ${outVal.toFixed(2)} from [${winR},${winC}] → Out[${mathActiveR},${mathActiveC}]`
+                : `Averaged 4 cells → ${outVal.toFixed(2)} at Out[${mathActiveR},${mathActiveC}]`;
+        cBox.innerHTML = `
+          <div class="text-slate-300">Window: [${mathActiveR*2}:${mathActiveR*2+2}, ${mathActiveC*2}:${mathActiveC*2+2}]</div>
+          <div class="text-sky-300">${isMax ? 'max' : 'mean'}([${vals.map(v=>v.toFixed(2)).join(', ')}])</div>
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-emerald-300 font-bold">
+            <span>${isMax ? 'Winner Value' : 'Average Value'}</span><span>${outVal.toFixed(2)}</span>
+          </div>
+          <div class="flex justify-between text-amber-300 font-bold">
+            <span>Stored in Out[${mathActiveR},${mathActiveC}]</span><span>${outVal.toFixed(2)}</span>
+          </div>
+        `;
+        if (shouldFly) {
+          const src = winnerSrcEl || inGrid.children[mathActiveR * 2 * inN + mathActiveC * 2];
+          launchFlyingToken(src, activeOutEl, isMax ? `MAX ${outVal.toFixed(2)}` : `AVG ${outVal.toFixed(2)}`, false);
+        }
+      } else if (isConv) {
+        const kDef = CONV_KERNELS[mathKernelIdx];
+        document.getElementById('ml-op-label').textContent = '3×3 Convolution';
+        kBox.className = 'grid grid-cols-3 gap-1';
+        kDef.k.forEach(w => {
+          const d = document.createElement('div');
+          d.className = 'k-cell';
+          d.style.background = w > 0 ? '#DBEAFE' : (w < 0 ? '#FFE4E6' : '#F1F5F9');
+          d.style.color = w > 0 ? '#1E40AF' : (w < 0 ? '#9F1239' : '#475569');
+          d.textContent = Number.isInteger(w) ? (w > 0 ? '+' + w : w) : w.toFixed(2);
+          kBox.appendChild(d);
+        });
+        let sum = 0;
+        const lines = [];
+        for (let ky = -1; ky <= 1; ky++) {
+          const sr = Math.max(0, Math.min(inN - 1, mathActiveR + ky));
+          for (let kx = -1; kx <= 1; kx++) {
+            const sc = Math.max(0, Math.min(inN - 1, mathActiveC + kx));
+            const iv = mathInputMat[sr][sc];
+            const w = kDef.k[(ky + 1) * 3 + (kx + 1)];
+            const p = iv * w;
+            sum += p;
+            lines.push(`<div class="flex justify-between"><span>${iv.toFixed(2)} × ${w.toFixed(2)}</span><span class="${p>=0?'text-emerald-300':'text-rose-300'}">${p>=0?'+':''}${p.toFixed(2)}</span></div>`);
+          }
+        }
+        const reluVal = Math.max(0, sum);
+        pill.textContent = `ReLU(${sum.toFixed(2)}) → ${reluVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent = `Σ = ${sum.toFixed(2)} → ReLU → ${reluVal.toFixed(2)}`;
+        cBox.innerHTML = `
+          ${lines.join('')}
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-sky-300 font-bold"><span>Σ Sum</span><span>${sum.toFixed(2)}</span></div>
+          <div class="flex justify-between text-amber-300 font-bold"><span>ReLU(Σ)</span><span>${reluVal.toFixed(2)}</span></div>
+        `;
+        if (shouldFly && centerSrcEl) {
+          launchFlyingToken(centerSrcEl, activeOutEl, `→ ${reluVal.toFixed(2)}`, true);
+        }
+      } else if (op === 'residual' || op === 'dense') {
+        document.getElementById('ml-op-label').textContent = op === 'dense' ? 'Dense Concat Blend' : 'Residual Add y=F(x)+x';
+        kBox.className = 'hidden';
+        const fx = mathInputMat[mathActiveR][mathActiveC];
+        const x = mathSkipMat[mathActiveR][mathActiveC];
+        pill.textContent = `${fx.toFixed(2)} + ${x.toFixed(2)} → ${outVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent = `Skip Add → ${outVal.toFixed(2)}`;
+        cBox.innerHTML = `
+          <div class="flex justify-between"><span>F(x) [${mathActiveR},${mathActiveC}]</span><span class="text-sky-300">${fx.toFixed(2)}</span></div>
+          <div class="flex justify-between"><span>Skip x [${mathActiveR},${mathActiveC}]</span><span class="text-indigo-300">${x.toFixed(2)}</span></div>
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-amber-300 font-bold"><span>Output y</span><span>${outVal.toFixed(2)}</span></div>
+        `;
+        if (shouldFly && centerSrcEl) launchFlyingToken(centerSrcEl, activeOutEl, `→ ${outVal.toFixed(2)}`, true);
+      } else if (op === 'transformer') {
+        document.getElementById('ml-op-label').textContent = 'Self-Attention Softmax';
+        kBox.className = 'hidden';
+        const raw = mathInputMat[mathActiveR][mathActiveC];
+        pill.textContent = `softmax(${raw.toFixed(2)}) → ${outVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent = `Attention Weight → ${outVal.toFixed(2)}`;
+        cBox.innerHTML = `
+          <div class="flex justify-between"><span>Patch Score q·k</span><span class="text-sky-300">${raw.toFixed(2)}</span></div>
+          <div class="flex justify-between"><span>exp(scaled score)</span><span class="text-violet-300">${Math.exp(raw).toFixed(2)}</span></div>
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-amber-300 font-bold"><span>Attn Weight</span><span>${outVal.toFixed(2)}</span></div>
+        `;
+        if (shouldFly && centerSrcEl) launchFlyingToken(centerSrcEl, activeOutEl, `→ ${outVal.toFixed(2)}`, true);
+      } else if (op === 'ssm') {
+        document.getElementById('ml-op-label').textContent = 'SSM State Update';
+        kBox.className = 'hidden';
+        const x = mathInputMat[mathActiveR][mathActiveC];
+        const prevC = mathActiveC > 0 ? mathActiveC - 1 : 0;
+        const hPrev = mathOutputMat[mathActiveR][prevC];
+        pill.textContent = `0.78·${hPrev.toFixed(2)} + 0.42·${x.toFixed(2)} → ${outVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent = `h_t → ${outVal.toFixed(2)}`;
+        cBox.innerHTML = `
+          <div class="text-slate-300">h_t = 0.78·h_{t-1} + 0.42·x_t</div>
+          <div class="flex justify-between"><span>0.78 × ${hPrev.toFixed(2)}</span><span>${(0.78*hPrev).toFixed(2)}</span></div>
+          <div class="flex justify-between"><span>0.42 × ${x.toFixed(2)}</span><span>${(0.42*x).toFixed(2)}</span></div>
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-amber-300 font-bold"><span>h_t</span><span>${outVal.toFixed(2)}</span></div>
+        `;
+        if (shouldFly && centerSrcEl) launchFlyingToken(centerSrcEl, activeOutEl, `→ ${outVal.toFixed(2)}`, true);
+      } else {
+        document.getElementById('ml-op-label').textContent = TYPE_META[l.type]?.label || 'Activation';
+        kBox.className = 'hidden';
+        const iv = mathInputMat[mathActiveR][mathActiveC];
+        pill.textContent = `${iv.toFixed(2)} → ${outVal.toFixed(2)}`;
+        document.getElementById('ml-transform-badge').textContent = `Value → ${outVal.toFixed(2)}`;
+        cBox.innerHTML = `
+          <div class="flex justify-between"><span>Input Cell</span><span class="text-sky-300">${iv.toFixed(2)}</span></div>
+          <div class="border-t border-slate-700 pt-1 mt-1 flex justify-between text-amber-300 font-bold"><span>Output Cell</span><span>${outVal.toFixed(2)}</span></div>
+        `;
+        if (shouldFly && centerSrcEl) launchFlyingToken(centerSrcEl, activeOutEl, `→ ${outVal.toFixed(2)}`, true);
+      }
+    }
+
+    
+    // --- All-Layers Pipeline & Side-by-Side Split View ---
+    let mathViewMode = 'single'; // 'single' | 'all'
+    let mathDockedSide = false;
+    let allLayersAnimTimer = null;
+
+    function setMathViewMode(mode) {
+      mathViewMode = mode;
+      const singleView = document.getElementById('ml-single-view');
+      const allView = document.getElementById('ml-all-view');
+      const tabSingle = document.getElementById('ml-tab-single');
+      const tabAll = document.getElementById('ml-tab-all');
+      const isAll = mode === 'all';
+      singleView.classList.toggle('hidden', isAll);
+      allView.classList.toggle('hidden', !isAll);
+      tabSingle.className = isAll
+        ? 'px-2 py-1 rounded-md text-slate-200 hover:text-white text-[10px] font-bold transition'
+        : 'px-2 py-1 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold transition';
+      tabAll.className = !isAll
+        ? 'px-2 py-1 rounded-md text-slate-200 hover:text-white text-[10px] font-bold transition'
+        : 'px-2 py-1 rounded-md bg-amber-400 text-slate-900 text-[10px] font-extrabold transition';
+      if (isAll) renderAllLayersPipeline();
+    }
+
+    function toggleSideBySideDock() {
+      mathDockedSide = !mathDockedSide;
+      const panel = document.getElementById('math-lab-panel');
+      const btn = document.getElementById('ml-dock-btn');
+      document.body.classList.toggle('split-view', mathDockedSide);
+      panel.classList.toggle('dock-side', mathDockedSide);
+      btn.textContent = mathDockedSide ? 'Bottom Panel' : 'Side-by-Side';
+      // Resize WebGL renderer cleanly to match 50vw or 100vw
+      if (renderer && camera) {
+        const w = mathDockedSide ? Math.floor(window.innerWidth * 0.5) : window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+
+    function renderAllLayersPipeline() {
+      const strip = document.getElementById('ml-pipeline-strip');
+      if (!strip || !currentModel) return;
+      document.getElementById('ml-all-model-name').textContent = `${currentModel.name} (${currentModel.layers.length} layers)`;
+      strip.innerHTML = '';
+
+      currentModel.layers.forEach((l, idx) => {
+        const res = liveResults[idx];
+        const meta = TYPE_META[l.type] || TYPE_META.conv;
+        const card = document.createElement('div');
+        card.className = 'pipe-card' + (idx === mathLayerIdx ? ' pipe-active' : '');
+        card.dataset.idx = idx;
+
+        const gridN = 4;
+        const mat = res ? to2D(res.data, res.w, res.h, gridN) : Array.from({length: gridN}, () => Array(gridN).fill(0));
+        const maxV = Math.max(0.01, ...mat.flat());
+
+        let cellsHTML = '';
+        for (let r = 0; r < gridN; r++) {
+          for (let c = 0; c < gridN; c++) {
+            const v = mat[r][c];
+            const col = cellColorStyle(v, 0, maxV);
+            cellsHTML += `<div class="pipe-cell" style="background:${col.bg};color:${col.fg};" title="[${r},${c}] = ${v.toFixed(2)}">${v.toFixed(1)}</div>`;
+          }
+        }
+
+        const statsLine = res ? `μ=${res.stats.mean} · act=${res.stats.activePct}%` : '—';
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded" style="background:${meta.bg};color:${meta.text};">#${idx+1} ${meta.label}</span>
+            <span class="text-[8.5px] font-mono-code font-bold text-slate-500">${l.outShape}</span>
+          </div>
+          <div class="text-[10.5px] font-extrabold text-slate-900 truncate" title="${l.name}">${l.name}</div>
+          <div class="text-[8.5px] font-mono-code text-blue-700 truncate">${l.inShape} → ${l.outShape}</div>
+          <div class="pipe-grid" style="grid-template-columns:repeat(${gridN},minmax(0,1fr));">${cellsHTML}</div>
+          <div class="text-[8.5px] font-mono-code text-slate-500 flex items-center justify-between border-t border-slate-100 pt-1">
+            <span>${statsLine}</span>
+            <span class="text-amber-600 font-bold">Open →</span>
+          </div>
+        `;
+
+        card.onclick = () => {
+          mathLayerIdx = idx;
+          selectLayer(idx, true);
+          setMathViewMode('single');
+          computeAndRenderMathLab(true);
+        };
+        strip.appendChild(card);
+
+        if (idx < currentModel.layers.length - 1) {
+          const arrow = document.createElement('div');
+          arrow.className = 'pipe-arrow';
+          arrow.textContent = '▶';
+          strip.appendChild(arrow);
+        }
+      });
+    }
+
+    function animateAllLayersSequence() {
+      if (allLayersAnimTimer) {
+        clearInterval(allLayersAnimTimer);
+        allLayersAnimTimer = null;
+        document.getElementById('ml-all-play-btn').textContent = 'Animate All Layers →';
+        return;
+      }
+      document.getElementById('ml-all-play-btn').textContent = 'Stop Animation';
+      let i = 0;
+      const step = () => {
+        if (i >= currentModel.layers.length) {
+          clearInterval(allLayersAnimTimer);
+          allLayersAnimTimer = null;
+          document.getElementById('ml-all-play-btn').textContent = 'Animate All Layers →';
+          return;
+        }
+        mathLayerIdx = i;
+        selectLayer(i, true);
+        renderAllLayersPipeline();
+        const activeCard = document.querySelector(`.pipe-card[data-idx="${i}"]`);
+        if (activeCard) activeCard.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        i++;
+      };
+      step();
+      allLayersAnimTimer = setInterval(step, 900);
+    }
+
+    // Hook Math Lab controls & sync with layer/image changes
+    window.addEventListener('load', () => {
+      document.getElementById('toggle-mathlab-btn').addEventListener('click', () => {
+        if (mathLabOpen) closeMathLab(); else openMathLab(selectedIdx);
+      });
+      document.getElementById('ml-close-btn').addEventListener('click', () => {
+        if (mathDockedSide) toggleSideBySideDock();
+        if (allLayersAnimTimer) { clearInterval(allLayersAnimTimer); allLayersAnimTimer = null; }
+        closeMathLab();
+      });
+      document.getElementById('ml-tab-single').addEventListener('click', () => setMathViewMode('single'));
+      document.getElementById('ml-tab-all').addEventListener('click', () => setMathViewMode('all'));
+      document.getElementById('ml-dock-btn').addEventListener('click', toggleSideBySideDock);
+      document.getElementById('ml-all-play-btn').addEventListener('click', animateAllLayersSequence);
+      document.getElementById('ml-step-btn').addEventListener('click', () => { stopMathScan(); stepMathCell(true); });
+      document.getElementById('ml-scan-btn').addEventListener('click', toggleMathScan);
+      document.getElementById('ml-kernel-select').addEventListener('change', e => {
+        mathKernelIdx = parseInt(e.target.value, 10) || 0;
+        recomputeOutputFromInput();
+        renderMathMatrices(true);
+      });
+      document.getElementById('ml-mode-select').addEventListener('change', e => {
+        mathModeOverride = e.target.value;
+        mathActiveR = 0; mathActiveC = 0;
+        document.getElementById('ml-kernel-select').classList.toggle('hidden', mathModeOverride !== 'conv');
+        recomputeOutputFromInput();
+        renderMathMatrices(true);
+      });
+      document.getElementById('ml-grid-size').addEventListener('change', e => {
+        MATH_GRID_N = parseInt(e.target.value, 10) || 8;
+        mathActiveR = 0; mathActiveC = 0;
+        computeAndRenderMathLab(false);
+      });
+      document.getElementById('ml-pad-select').addEventListener('change', e => {
+        mathPad = parseInt(e.target.value, 10);
+        mathActiveR = 0; mathActiveC = 0;
+        recomputeOutputFromInput();
+        renderMathMatrices(true);
+      });
+      document.getElementById('ml-stride-select').addEventListener('change', e => {
+        mathStride = parseInt(e.target.value, 10) || 1;
+        mathActiveR = 0; mathActiveC = 0;
+        recomputeOutputFromInput();
+        renderMathMatrices(true);
+      });
+      document.getElementById('ml-speed-select').addEventListener('change', () => {
+        if (mathScanTimer) { stopMathScan(); toggleMathScan(); }
       });
     });
   </script>
